@@ -164,6 +164,7 @@ final class EloquentProgressRepository implements ProgressRepository
             'id' => $course->id,
             'name' => $course->name,
             'description' => $course->description,
+            'objectives' => $course->objectives,
             'issues_certificate' => (bool) ($course->issues_certificate ?? true),
             'all_assessments_passed' => $allAssessmentsPassed,
             'certificate' => $certificateData,
@@ -305,7 +306,7 @@ final class EloquentProgressRepository implements ProgressRepository
     {
         return DB::transaction(function () use ($courseId, $userId, $studentId): array {
             $course = Course::query()
-                ->with(['category', 'units.lessons' => fn (Relation $query) => $query->where('is_archived', false)])
+                ->with(['units.lessons' => fn (Relation $query) => $query->where('is_archived', false)])
                 ->findOrFail($courseId);
 
             if (! (bool) ($course->issues_certificate ?? true)) {

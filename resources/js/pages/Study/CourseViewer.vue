@@ -39,7 +39,8 @@ interface CertificateInfo {
 interface Course {
     id: number;
     name: string;
-    description: RichTextDocument | null;
+    description: RichTextDocument | string | null;
+    objectives?: RichTextDocument | string | null;
     intro_video_embed_url: string | null;
     is_finished?: boolean;
     ends_on?: string | null;
@@ -128,6 +129,45 @@ const flattenedLessons = computed<FlattenedLesson[]>(() => {
     return list;
 });
 
+function hasNodeContent(node: { type?: string; text?: string; content?: unknown[] }): boolean {
+    if (typeof node.text === 'string' && node.text.trim().length > 0) {
+        return true;
+    }
+    if (node.type === 'image') {
+        return true;
+    }
+    if (Array.isArray(node.content)) {
+        return node.content.some(
+            (child) =>
+                typeof child === 'object' &&
+                child !== null &&
+                hasNodeContent(child as { type?: string; text?: string; content?: unknown[] }),
+        );
+    }
+    return false;
+}
+
+function hasRichTextContent(value: RichTextDocument | string | null | undefined): boolean {
+    if (typeof value === 'string') {
+        return value.trim().length > 0;
+    }
+    if (isRichTextDocument(value)) {
+        return hasNodeContent(value);
+    }
+    return false;
+}
+
+const hasPresentationVideo = computed(() => Boolean(props.course.intro_video_embed_url));
+const hasDescription = computed(() => hasRichTextContent(props.course.description));
+const hasObjectives = computed(() => hasRichTextContent(props.course.objectives));
+const hasPresentation = computed(
+    () => hasPresentationVideo.value || hasDescription.value || hasObjectives.value,
+);
+
+function hasAnyCompletedLesson(lessons: FlattenedLesson[]): boolean {
+    return lessons.some((lesson) => lesson.is_completed);
+}
+
 // Determina de forma robusta la última lección completada recorriendo la lista en reversa
 function resolveLastCompletedLessonIndex(lessons: FlattenedLesson[]): number {
     for (let i = lessons.length - 1; i >= 0; i--) {
@@ -138,7 +178,10 @@ function resolveLastCompletedLessonIndex(lessons: FlattenedLesson[]): number {
     return 0;
 }
 
-// Inicializar en la última lección completada (tanto para docente como estudiante) o en la primera si no hay avance
+// Inicializar en la presentación si existe y no hay avance; de lo contrario, en la última lección completada
+const showingPresentation = ref(
+    hasPresentation.value && !hasAnyCompletedLesson(flattenedLessons.value),
+);
 const activeLessonIndex = ref(resolveLastCompletedLessonIndex(flattenedLessons.value));
 
 // Sincronizar reactivamente si cambia de curso dentro de la navegación SPA de Inertia
@@ -146,6 +189,8 @@ watch(
     () => props.course.id,
     () => {
         activeLessonIndex.value = resolveLastCompletedLessonIndex(flattenedLessons.value);
+        showingPresentation.value =
+            hasPresentation.value && !hasAnyCompletedLesson(flattenedLessons.value);
     },
 );
 
@@ -153,23 +198,54 @@ const activeLesson = computed<FlattenedLesson | null>(() => {
     return flattenedLessons.value[activeLessonIndex.value] ?? null;
 });
 
-const canGoPrev = computed(() => activeLessonIndex.value > 0);
-const canGoNext = computed(() => activeLessonIndex.value < flattenedLessons.value.length - 1);
+const canGoPrev = computed(() => {
+    if (showingPresentation.value) {
+        return false;
+    }
+    return activeLessonIndex.value > 0 || hasPresentation.value;
+});
+
+const canGoNext = computed(() => {
+    if (showingPresentation.value) {
+        return flattenedLessons.value.length > 0;
+    }
+    return activeLessonIndex.value < flattenedLessons.value.length - 1;
+});
 
 function prevLesson() {
-    if (canGoPrev.value) {
+    if (showingPresentation.value) {
+        return;
+    }
+    if (activeLessonIndex.value > 0) {
         activeLessonIndex.value--;
+    } else if (hasPresentation.value) {
+        showingPresentation.value = true;
     }
 }
 
 function nextLesson() {
+    if (showingPresentation.value) {
+        if (flattenedLessons.value.length > 0) {
+            showingPresentation.value = false;
+            activeLessonIndex.value = 0;
+        }
+        return;
+    }
     if (canGoNext.value) {
         activeLessonIndex.value++;
     }
 }
 
+function selectPresentation() {
+    if (hasPresentation.value) {
+        showingPresentation.value = true;
+        isDrawerOpen.value = false;
+    }
+}
+
 function selectLesson(index: number) {
     if (index >= 0 && index < flattenedLessons.value.length) {
+        showingPresentation.value = false;
         activeLessonIndex.value = index;
         isDrawerOpen.value = false;
     }
@@ -255,7 +331,7 @@ function externalVideoEmbedUrl(content: Lesson['content']): string | null {
     const youtubeId =
         host === 'youtu.be' ? url.pathname.slice(1) : host === 'youtube.com' ? url.searchParams.get('v') : null;
     if (youtubeId !== null && /^[A-Za-z0-9_-]{11}$/.test(youtubeId)) {
-        return `https://www.youtube-nocookie.com/embed/${youtubeId}`;
+        return `https://www.youtube.com/embed/${youtubeId}`;
     }
 
     const vimeoId = host === 'vimeo.com' ? /^\/(\d{6,12})\/?$/.exec(url.pathname)?.[1] : undefined;
@@ -305,7 +381,7 @@ function isStoredContent(content: Lesson['content']): boolean {
         <Alert v-if="completionError" variant="danger" class="mb-4">{{ completionError }}</Alert>
 
         <EmptyState
-            v-if="flattenedLessons.length === 0"
+            v-if="flattenedLessons.length === 0 && !hasPresentation"
             title="Este curso aún no tiene lecciones disponibles"
             description="No hay diapositivas para proyectar en este momento."
         />
@@ -313,7 +389,80 @@ function isStoredContent(content: Lesson['content']): boolean {
         <div v-else class="relative grid grid-cols-1 gap-6 lg:grid-cols-4">
             <!-- Diapositiva Principal (Área de Estudio / Presentación) -->
             <div class="flex flex-col gap-4 lg:col-span-3">
-                <Card v-if="activeLesson" class="min-h-[500px] flex flex-col justify-between border-2 border-primary/20 shadow-sm">
+                <Card
+                    v-if="showingPresentation && hasPresentation"
+                    data-testid="course-presentation-step"
+                    class="min-h-[500px] flex flex-col justify-between border-2 border-primary/20 shadow-sm"
+                >
+                    <div>
+                        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                            <div>
+                                <span class="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                                    Introducción
+                                </span>
+                                <h2 class="text-xl font-bold text-text sm:text-2xl">Presentación del curso</h2>
+                            </div>
+                            <Badge variant="neutral">Paso inicial</Badge>
+                        </div>
+
+                        <div class="flex flex-col gap-6 py-2 text-text">
+                            <div v-if="hasPresentationVideo">
+                                <iframe
+                                    :src="course.intro_video_embed_url!"
+                                    :title="`Video de presentación: ${course.name}`"
+                                    referrerpolicy="strict-origin-when-cross-origin"
+                                    allow="
+                                        accelerometer;
+                                        autoplay;
+                                        clipboard-write;
+                                        encrypted-media;
+                                        gyroscope;
+                                        picture-in-picture;
+                                        web-share;
+                                    "
+                                    allowfullscreen
+                                    loading="lazy"
+                                    class="aspect-video w-full rounded-control border border-border shadow"
+                                />
+                            </div>
+
+                            <div v-if="hasDescription">
+                                <RichTextContent
+                                    v-if="isRichTextDocument(course.description)"
+                                    :content="course.description"
+                                    label="Descripción del curso"
+                                />
+                                <div v-else class="space-y-1">
+                                    <h3 class="text-sm font-semibold text-text-muted">Descripción del curso</h3>
+                                    <p class="whitespace-pre-line text-sm text-text">{{ course.description }}</p>
+                                </div>
+                            </div>
+
+                            <div v-if="hasObjectives">
+                                <RichTextContent
+                                    v-if="isRichTextDocument(course.objectives)"
+                                    :content="course.objectives"
+                                    label="Objetivos del curso"
+                                />
+                                <div v-else class="space-y-1">
+                                    <h3 class="text-sm font-semibold text-text-muted">Objetivos del curso</h3>
+                                    <p class="whitespace-pre-line text-sm text-text">{{ course.objectives }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
+                        <Button variant="secondary" :disabled="true">
+                            ← Anterior
+                        </Button>
+                        <Button variant="primary" :disabled="!canGoNext" @click="nextLesson">
+                            Siguiente →
+                        </Button>
+                    </div>
+                </Card>
+
+                <Card v-else-if="activeLesson" class="min-h-[500px] flex flex-col justify-between border-2 border-primary/20 shadow-sm">
                     <!-- Cabecera de la diapositiva -->
                     <div>
                         <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
@@ -381,7 +530,7 @@ function isStoredContent(content: Lesson['content']): boolean {
                                 <iframe
                                     :src="externalVideoEmbedUrl(activeLesson.content) ?? undefined"
                                     :title="`Video: ${activeLesson.title}`"
-                                    referrerpolicy="no-referrer"
+                                    referrerpolicy="strict-origin-when-cross-origin"
                                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                                     allowfullscreen
                                     loading="lazy"
@@ -559,6 +708,21 @@ function isStoredContent(content: Lesson['content']): boolean {
                 </div>
 
                 <div class="flex flex-col gap-4 overflow-y-auto pr-1">
+                    <button
+                        v-if="hasPresentation"
+                        type="button"
+                        data-testid="temario-presentation-btn"
+                        class="flex items-center justify-between rounded-control px-3 py-2 text-left text-sm transition-colors"
+                        :class="[
+                            showingPresentation
+                                ? 'bg-primary text-white font-semibold'
+                                : 'text-text hover:bg-surface-hover',
+                        ]"
+                        @click="selectPresentation"
+                    >
+                        <span class="truncate pr-2">Presentación del curso</span>
+                    </button>
+
                     <div v-for="unit in course.units" :key="unit.id" class="flex flex-col gap-2">
                         <span class="text-xs font-bold uppercase tracking-wider text-primary">
                             {{ unit.title }}
@@ -569,14 +733,14 @@ function isStoredContent(content: Lesson['content']): boolean {
                                 :key="lesson.id"
                                 class="flex items-center justify-between rounded-control px-3 py-2 text-left text-sm transition-colors"
                                 :class="[
-                                    activeLesson?.id === lesson.id
+                                    !showingPresentation && activeLesson?.id === lesson.id
                                         ? 'bg-primary text-white font-semibold'
                                         : 'text-text hover:bg-surface-hover'
                                 ]"
                                 @click="selectLesson(flattenedLessons.findIndex((l) => l.id === lesson.id))"
                             >
                                 <span class="truncate pr-2">{{ lesson.title }}</span>
-                                <span v-if="lesson.is_completed" class="text-xs" :class="activeLesson?.id === lesson.id ? 'text-white' : 'text-emerald-600'">
+                                <span v-if="lesson.is_completed" class="text-xs" :class="!showingPresentation && activeLesson?.id === lesson.id ? 'text-white' : 'text-emerald-600'">
                                     ✓
                                 </span>
                             </button>

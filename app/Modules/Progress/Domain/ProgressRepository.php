@@ -24,7 +24,8 @@ interface ProgressRepository
      * @return array{
      *     id: int,
      *     name: string,
-     *     description: ?string,
+     *     description: array<string, mixed>|string|null,
+     *     objectives: array<string, mixed>|string|null,
      *     issues_certificate?: bool,
      *     all_assessments_passed?: bool,
      *     certificate?: array{

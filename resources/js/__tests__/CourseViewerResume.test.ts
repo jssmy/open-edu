@@ -16,6 +16,13 @@ vi.mock('@/layouts/AppLayout.vue', () => ({
     default: { template: '<div><slot /></div>' },
 }));
 
+vi.mock('@/components/editor/RichTextContent.vue', () => ({
+    default: {
+        props: ['content', 'label'],
+        template: '<div :aria-label="label">{{ JSON.stringify(content) }}</div>',
+    },
+}));
+
 describe('CourseViewer Resume and Completion Controls', () => {
     const originalFindLastIndex = Array.prototype.findLastIndex;
 
@@ -198,5 +205,152 @@ describe('CourseViewer Resume and Completion Controls', () => {
 
         expect(wrapper.text()).toContain('Avance guiado por el docente');
         expect(wrapper.text()).not.toContain('Marcar completada');
+    });
+
+    const richDoc = (text: string) => ({
+        type: 'doc' as const,
+        content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+    });
+
+    it('starts at presentation step for student with no progress when presentation is configured', async () => {
+        const course = {
+            ...createCourse(false, false, false),
+            description: richDoc('Descripción general del curso'),
+            objectives: richDoc('Aprender arquitectura limpia'),
+            intro_video_embed_url: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+        };
+
+        const wrapper = mount(CourseViewer, {
+            props: {
+                course,
+                isTeacherView: false,
+                canMarkComplete: true,
+            },
+        });
+
+        expect(wrapper.find('[data-testid="course-presentation-step"]').exists()).toBe(true);
+        expect(wrapper.find('iframe[src="https://www.youtube.com/embed/dQw4w9WgXcQ"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('Descripción general del curso');
+        expect(wrapper.text()).toContain('Aprender arquitectura limpia');
+
+        // Siguiente → avanza a la lección 1
+        const nextBtn = wrapper.findAll('button').find((b) => b.text().includes('Siguiente'));
+        expect(nextBtn).toBeDefined();
+        await nextBtn!.trigger('click');
+
+        expect(wrapper.find('[data-testid="course-presentation-step"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Lección 1: Introducción');
+        expect(wrapper.text()).toContain('Diapositiva 1 / 3');
+    });
+
+    it('shows presentation step in teacher projection mode and preserves lesson completion controls', async () => {
+        const course = {
+            ...createCourse(false, false, false),
+            description: richDoc('Guía para el docente'),
+            objectives: null,
+            intro_video_embed_url: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+        };
+
+        const wrapper = mount(CourseViewer, {
+            props: {
+                course,
+                isTeacherView: true,
+                canMarkComplete: true,
+                course_offering_id: 55,
+            },
+        });
+
+        expect(wrapper.text()).toContain('Modo Docente / Proyección');
+        expect(wrapper.find('[data-testid="course-presentation-step"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('Guía para el docente');
+        expect(wrapper.text()).not.toContain('Objetivos del curso');
+
+        const nextBtn = wrapper.findAll('button').find((b) => b.text().includes('Siguiente'));
+        await nextBtn!.trigger('click');
+
+        expect(wrapper.text()).toContain('Lección 1: Introducción');
+        expect(wrapper.text()).toContain('Marcar completada');
+    });
+
+    it('resumes at last completed lesson when progress exists and allows 1-click access to presentation', async () => {
+        const course = {
+            ...createCourse(true, false, false),
+            description: richDoc('Bienvenida al curso'),
+            objectives: richDoc('Dominar el temario'),
+            intro_video_embed_url: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+        };
+
+        const wrapper = mount(CourseViewer, {
+            props: {
+                course,
+                isTeacherView: false,
+                canMarkComplete: true,
+            },
+        });
+
+        // Reanuda en Lección 1 (última completada)
+        expect(wrapper.find('[data-testid="course-presentation-step"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Lección 1: Introducción');
+
+        // 1 clic en el temario abre la presentación
+        await wrapper.get('[data-testid="temario-presentation-btn"]').trigger('click');
+        expect(wrapper.find('[data-testid="course-presentation-step"]').exists()).toBe(true);
+
+        // Navegar con teclado ArrowRight vuelve a Lección 1 y ArrowLeft regresa a Presentación
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-testid="course-presentation-step"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Lección 1: Introducción');
+
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-testid="course-presentation-step"]').exists()).toBe(true);
+    });
+
+    it('displays presentation step when course has zero lessons and presentation is configured', () => {
+        const course = {
+            ...createCourse(false, false, false),
+            units: [],
+            progress: { completed_lessons: 0, total_lessons: 0, percentage: 0 },
+            description: richDoc('Curso próximo a iniciar'),
+            objectives: null,
+            intro_video_embed_url: null,
+        };
+
+        const wrapper = mount(CourseViewer, {
+            props: {
+                course,
+                isTeacherView: false,
+                canMarkComplete: true,
+            },
+        });
+
+        expect(wrapper.find('[data-testid="course-presentation-step"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('Curso próximo a iniciar');
+        expect(wrapper.text()).not.toContain('Este curso aún no tiene lecciones disponibles');
+    });
+
+    it('keeps presentation step accessible in read-only finished course mode', () => {
+        const course = {
+            ...createCourse(false, false, false),
+            is_finished: true,
+            ends_on: '2026-10-01',
+            description: richDoc('Resumen del curso finalizado'),
+            objectives: null,
+            intro_video_embed_url: null,
+        };
+
+        const wrapper = mount(CourseViewer, {
+            props: {
+                course,
+                isTeacherView: false,
+                isReadOnly: true,
+                canMarkComplete: false,
+            },
+        });
+
+        expect(wrapper.find('[data-testid="course-presentation-step"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('modo de consulta');
+        expect(wrapper.text()).toContain('Resumen del curso finalizado');
     });
 });
