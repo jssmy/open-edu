@@ -15,7 +15,6 @@ final readonly class CourseOffering
         public string $groupCode,
         public string $startsOn,
         public string $endsOn,
-        public int $maxStudents,
         public Modality $modality,
         public OfferingStatus $status,
         public array $teacherIds,
@@ -27,10 +26,6 @@ final readonly class CourseOffering
 
         if ($this->endsOn < $this->startsOn) {
             throw new SchedulingRuleViolation('ends_on', 'La fecha de finalización debe ser igual o posterior a la fecha de inicio.');
-        }
-
-        if ($this->maxStudents < 1) {
-            throw new SchedulingRuleViolation('max_students', 'La capacidad máxima de estudiantes debe ser al menos 1.');
         }
 
         if (count($this->teacherIds) !== 1) {

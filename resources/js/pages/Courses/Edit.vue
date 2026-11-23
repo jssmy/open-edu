@@ -7,18 +7,10 @@ import Button from '@/design-system/Button.vue';
 import FormField from '@/design-system/FormField.vue';
 import FileInput from '@/design-system/FileInput.vue';
 import Input from '@/design-system/Input.vue';
-import Modal from '@/design-system/Modal.vue';
 import Select from '@/design-system/Select.vue';
 import RichTextEditor from '@/components/editor/RichTextEditor.vue';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { emptyRichTextDocument, type RichTextDocument } from '@/types/richText';
-
-interface CategoryOption {
-    id: number;
-    name: string;
-    slug: string;
-    role_name?: string;
-}
 
 interface RoleOption {
     value: string;
@@ -28,7 +20,7 @@ interface RoleOption {
 interface Course {
     id: number;
     name: string;
-    category_id?: number | null;
+    target_role?: string;
     issues_certificate?: boolean;
     description: RichTextDocument | null;
     objectives: RichTextDocument | null;
@@ -41,11 +33,9 @@ interface Course {
 const props = withDefaults(
     defineProps<{
         course: Course | null;
-        categories?: CategoryOption[];
         roles?: RoleOption[];
     }>(),
     {
-        categories: () => [],
         roles: () => [
             { value: 'estudiante', label: 'Estudiante' },
             { value: 'docente', label: 'Docente' },
@@ -55,7 +45,7 @@ const props = withDefaults(
 
 const form = useForm({
     name: props.course?.name ?? '',
-    category_id: props.course?.category_id ? String(props.course.category_id) : '',
+    target_role: props.course?.target_role ?? 'estudiante',
     issues_certificate: props.course?.issues_certificate ?? true,
     description: props.course?.description ?? emptyRichTextDocument(),
     objectives: props.course?.objectives ?? emptyRichTextDocument(),
@@ -65,22 +55,6 @@ const form = useForm({
     remove_cover: false,
 });
 
-const roleLabels: Record<string, string> = {
-    estudiante: 'Estudiante',
-    docente: 'Docente',
-    administrador: 'Administrador',
-};
-
-const categoryOptions = computed(() => [
-    { value: '', label: 'Seleccionar categoría...' },
-    ...props.categories.map((cat) => ({
-        value: String(cat.id),
-        label: cat.role_name
-            ? `${cat.name} (${roleLabels[cat.role_name] ?? cat.role_name})`
-            : cat.name,
-    })),
-]);
-
 const roleOptions = computed(() =>
     props.roles && props.roles.length > 0
         ? props.roles
@@ -89,44 +63,6 @@ const roleOptions = computed(() =>
               { value: 'docente', label: 'Docente' },
           ],
 );
-
-const isCategoryModalOpen = ref(false);
-const categoryName = ref('');
-const categoryRoleName = ref('estudiante');
-const categoryForm = useForm({
-    name: '',
-    role_name: 'estudiante',
-});
-const categoryNameError = computed(() => categoryForm.errors.name);
-const categoryRoleError = computed(() => categoryForm.errors.role_name);
-const isCreatingCategory = computed(() => categoryForm.processing);
-
-function openCategoryModal(): void {
-    categoryName.value = '';
-    categoryRoleName.value = 'estudiante';
-    categoryForm.reset();
-    categoryForm.clearErrors();
-    isCategoryModalOpen.value = true;
-}
-
-function closeCategoryModal(): void {
-    isCategoryModalOpen.value = false;
-    categoryName.value = '';
-    categoryRoleName.value = 'estudiante';
-    categoryForm.reset();
-    categoryForm.clearErrors();
-}
-
-function submitCategory(): void {
-    categoryForm.name = categoryName.value;
-    categoryForm.role_name = categoryRoleName.value || 'estudiante';
-    categoryForm.post('/course-categories', {
-        preserveScroll: true,
-        onSuccess: () => {
-            closeCategoryModal();
-        },
-    });
-}
 
 const selectedCover = computed(() => form.cover_image as globalThis.File | null);
 const coverPreview = ref<string | null>(null);
@@ -173,13 +109,13 @@ function encodeForMultipart<
     T extends {
         description: unknown;
         objectives: unknown;
-        category_id: string | number | null;
+        target_role: string;
         issues_certificate: boolean | number;
     },
 >(data: T): Record<string, unknown> {
     return {
         ...data,
-        category_id: data.category_id === '' ? null : Number(data.category_id),
+        target_role: data.target_role || 'estudiante',
         issues_certificate: data.issues_certificate ? 1 : 0,
         description: JSON.stringify(data.description),
         objectives: JSON.stringify(data.objectives),
@@ -252,28 +188,15 @@ function saveCourse(): void {
                 </FormField>
 
                 <FormField
-                    id="course-category"
-                    label="Categoría del curso"
-                    :error="form.errors.category_id"
+                    id="course-target-role"
+                    label="Rol destinatario"
+                    :error="form.errors.target_role"
                 >
-                    <div class="flex items-center gap-2">
-                        <div class="flex-1">
-                            <Select
-                                id="course-category"
-                                v-model="form.category_id"
-                                :options="categoryOptions"
-                            />
-                        </div>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            data-testid="inline-create-category-btn"
-                            @click="openCategoryModal"
-                        >
-                            + Nueva categoría
-                        </Button>
-                    </div>
+                    <Select
+                        id="course-target-role"
+                        v-model="form.target_role"
+                        :options="roleOptions"
+                    />
                 </FormField>
 
                 <div class="rounded-control border border-border bg-surface/50 p-4">
@@ -373,52 +296,6 @@ function saveCourse(): void {
                     </Link>
                 </div>
             </form>
-
-            <Modal
-                :open="isCategoryModalOpen"
-                title="Crear nueva categoría"
-                size="md"
-                @close="closeCategoryModal"
-            >
-                <form id="inline-category-form" class="space-y-4" @submit.prevent="submitCategory">
-                    <FormField
-                        id="inline-category-name"
-                        label="Nombre de la categoría"
-                        :error="categoryNameError"
-                    >
-                        <Input
-                            id="inline-category-name"
-                            v-model="categoryName"
-                            placeholder="Ej. Liderazgo"
-                            :error="categoryNameError"
-                        />
-                    </FormField>
-
-                    <FormField
-                        id="inline-category-role"
-                        label="Rol disponible para esta categoría"
-                        :error="categoryRoleError"
-                    >
-                        <Select
-                            id="inline-category-role"
-                            v-model="categoryRoleName"
-                            :options="roleOptions"
-                        />
-                    </FormField>
-                </form>
-                <template #actions>
-                    <div class="flex justify-end gap-2">
-                        <Button variant="secondary" @click="closeCategoryModal">Cancelar</Button>
-                        <Button
-                            type="submit"
-                            form="inline-category-form"
-                            :loading="isCreatingCategory"
-                        >
-                            Guardar categoría
-                        </Button>
-                    </div>
-                </template>
-            </Modal>
         </main>
     </AppLayout>
 </template>

@@ -72,7 +72,7 @@ final readonly class IntroductoryVideo
     public function embedUrl(): string
     {
         return $this->provider === 'youtube'
-            ? 'https://www.youtube-nocookie.com/embed/'.$this->id
+            ? 'https://www.youtube.com/embed/'.$this->id
             : 'https://player.vimeo.com/video/'.$this->id;
     }
 }

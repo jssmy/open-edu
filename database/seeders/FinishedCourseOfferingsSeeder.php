@@ -70,7 +70,6 @@ class FinishedCourseOfferingsSeeder extends Seeder
                 'modality' => 'in_person',
                 'ended_days_ago' => 14, // Finalizó hace 2 semanas
                 'duration_weeks' => 8,
-                'max_students' => 30,
                 'lessons' => [
                     'Introducción a los algoritmos y diagramas de flujo',
                     'Variables, operadores y estructuras condicionales',
@@ -135,7 +134,6 @@ class FinishedCourseOfferingsSeeder extends Seeder
                 'modality' => 'virtual',
                 'ended_days_ago' => 30, // Finalizó hace 1 mes
                 'duration_weeks' => 6,
-                'max_students' => 35,
                 'lessons' => [
                     'Fundamentos de UX: Investigación y Personas',
                     'Arquitectura de información y User Journeys',
@@ -200,7 +198,6 @@ class FinishedCourseOfferingsSeeder extends Seeder
                 'modality' => 'hybrid',
                 'ended_days_ago' => 45, // Finalizó hace 1 mes y medio
                 'duration_weeks' => 8,
-                'max_students' => 25,
                 'lessons' => [
                     'Conceptos fundamentales de ciberseguridad',
                     'Inyecciones SQL y mitigación con sentencias preparadas',
@@ -260,7 +257,6 @@ class FinishedCourseOfferingsSeeder extends Seeder
                 [
                     'starts_on' => $startsOn,
                     'ends_on' => $endsOn,
-                    'max_students' => $blueprint['max_students'],
                     'modality' => $blueprint['modality'],
                     'status' => 'published',
                 ]

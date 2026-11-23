@@ -302,6 +302,8 @@ class AssessmentSeeder extends Seeder
             ];
         }
 
+        $objectivesText = trim(RichTextDocumentValidator::plainText($course->objectives));
+
         // Evaluación genérica para otros cursos
         return [
             [
@@ -315,7 +317,7 @@ class AssessmentSeeder extends Seeder
                         'statement' => '¿Cuál es el objetivo principal del curso "'.$course->name.'"?',
                         'points' => 5,
                         'choices' => [
-                            ['text' => $course->objectives ?: 'Desarrollar competencias prácticas y teóricas fundamentales.', 'is_correct' => true],
+                            ['text' => $objectivesText !== '' ? $objectivesText : 'Desarrollar competencias prácticas y teóricas fundamentales.', 'is_correct' => true],
                             ['text' => 'Aprender teoría sin aplicación práctica ni proyectos.', 'is_correct' => false],
                             ['text' => 'Memorizar definiciones técnicas sin contexto.', 'is_correct' => false],
                         ],

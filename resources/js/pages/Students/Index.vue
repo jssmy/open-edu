@@ -87,11 +87,7 @@ function register() {
         <form class="mb-4 flex flex-wrap items-end gap-3" role="search" @submit.prevent="goToPage(1)">
             <div class="min-w-56 flex-1">
                 <label for="filter-q" class="mb-1 block text-xs text-text-muted">Buscar</label>
-                <Input
-                    id="filter-q"
-                    v-model="filters.q"
-                    placeholder="Nombre, usuario, documento o correo"
-                />
+                <Input id="filter-q" v-model="filters.q" placeholder="Nombre, usuario, documento o correo" />
             </div>
             <div class="w-48">
                 <label for="filter-status" class="mb-1 block text-xs text-text-muted">Estado</label>
@@ -104,7 +100,7 @@ function register() {
         <Table :columns="columns" :rows="students.data as unknown as Record<string, unknown>[]">
             <template #cell-name="{ row }">
                 <p class="font-semibold">{{ row.name }}</p>
-                <p class="text-xs text-text-muted">@{{ row.username }}</p>
+                <p v-if="row.username" class="text-xs text-text-muted">@{{ row.username }}</p>
             </template>
             <template #cell-username="{ row }">{{ row.username || '—' }}</template>
             <template #cell-identifier="{ row }">{{ row.identifier || '—' }}</template>
@@ -164,7 +160,12 @@ function register() {
                     <Input id="username" v-model="form.username" :error="form.errors.username" />
                 </FormField>
                 <FormField id="birth_date" label="Fecha de nacimiento" :error="form.errors.birth_date">
-                    <Input id="birth_date" v-model="form.birth_date" type="date" :error="form.errors.birth_date" />
+                    <Input
+                        id="birth_date"
+                        v-model="form.birth_date"
+                        type="date"
+                        :error="form.errors.birth_date"
+                    />
                 </FormField>
                 <FormField
                     id="temporary_password"
@@ -179,9 +180,7 @@ function register() {
                     />
                 </FormField>
                 <div class="flex items-center justify-end gap-2 pt-2">
-                    <Button type="button" variant="secondary" @click="creating = false">
-                        Cancelar
-                    </Button>
+                    <Button type="button" variant="secondary" @click="creating = false"> Cancelar </Button>
                     <Button type="submit" :loading="form.processing">Registrar</Button>
                 </div>
             </form>

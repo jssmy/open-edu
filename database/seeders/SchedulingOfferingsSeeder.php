@@ -35,7 +35,6 @@ class SchedulingOfferingsSeeder extends Seeder
                 'course' => $courses[0],
                 'group_code' => 'GRP-01',
                 'modality' => 'in_person',
-                'max_students' => 25,
                 'status' => 'published',
                 'teacher' => $teachers[0],
                 'sessions' => [
@@ -66,7 +65,6 @@ class SchedulingOfferingsSeeder extends Seeder
                 'course' => $courses[0],
                 'group_code' => 'GRP-02',
                 'modality' => 'virtual',
-                'max_students' => 35,
                 'status' => 'published',
                 'teacher' => $teachers[1],
                 'sessions' => [
@@ -90,7 +88,6 @@ class SchedulingOfferingsSeeder extends Seeder
                 'course' => $courses[1],
                 'group_code' => 'GRP-01',
                 'modality' => 'hybrid',
-                'max_students' => 20,
                 'status' => 'published',
                 'teacher' => $teachers[2],
                 'sessions' => [
@@ -114,7 +111,6 @@ class SchedulingOfferingsSeeder extends Seeder
                 'course' => $courses[2],
                 'group_code' => 'GRP-01',
                 'modality' => 'in_person',
-                'max_students' => 24,
                 'status' => 'published',
                 'teacher' => $teachers[3],
                 'sessions' => [
@@ -138,7 +134,6 @@ class SchedulingOfferingsSeeder extends Seeder
                 'course' => $courses[3],
                 'group_code' => 'GRP-01',
                 'modality' => 'virtual',
-                'max_students' => 30,
                 'status' => 'published',
                 'teacher' => $teachers[4],
                 'sessions' => [
@@ -162,7 +157,6 @@ class SchedulingOfferingsSeeder extends Seeder
                 'course' => $courses[4],
                 'group_code' => 'GRP-01',
                 'modality' => 'in_person',
-                'max_students' => 18,
                 'status' => 'published',
                 'teacher' => $teachers[2],
                 'sessions' => [
@@ -186,7 +180,6 @@ class SchedulingOfferingsSeeder extends Seeder
                 'course' => $courses[5],
                 'group_code' => 'GRP-01',
                 'modality' => 'hybrid',
-                'max_students' => 22,
                 'status' => 'published',
                 'teacher' => $teachers[4],
                 'sessions' => [
@@ -215,7 +208,6 @@ class SchedulingOfferingsSeeder extends Seeder
                 [
                     'starts_on' => $startsOn,
                     'ends_on' => $endsOn,
-                    'max_students' => $blueprint['max_students'],
                     'modality' => $blueprint['modality'],
                     'status' => $blueprint['status'],
                 ],

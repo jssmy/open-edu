@@ -26,7 +26,6 @@ class CourseOffering extends Model
         'group_code',
         'starts_on',
         'ends_on',
-        'max_students',
         'modality',
         'status',
     ];
@@ -36,7 +35,6 @@ class CourseOffering extends Model
         return [
             'starts_on' => 'date',
             'ends_on' => 'date',
-            'max_students' => 'integer',
         ];
     }
 

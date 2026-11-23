@@ -16,8 +16,8 @@ class RolesAndPermissionsSeeder extends Seeder
     public const ROLES = [
         'administrador' => [
             'users.manage', 'roles.manage', 'courses.manage', 'courses.view', 'content.manage',
-            'students.manage', 'students.view', 'enrollments.manage', 'assessments.manage', 'reports.view',
-            'scheduling.manage',
+            'students.manage', 'students.view', 'assessments.manage', 'reports.view',
+            'scheduling.manage', 'volunteering.manage',
         ],
         'gestor_de_cursos' => [
             'courses.manage', 'courses.view', 'content.manage', 'students.manage', 'students.view',
@@ -25,7 +25,7 @@ class RolesAndPermissionsSeeder extends Seeder
         ],
         'docente' => [
             'courses.view', 'content.manage', 'students.view', 'assessments.manage', 'reports.view',
-            'scheduling.view-own',
+            'scheduling.view-own', 'volunteering.request',
         ],
         'estudiante' => ['study'],
     ];

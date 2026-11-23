@@ -38,7 +38,7 @@ final class CertificateController extends Controller
     {
         $user = $request->user();
         $isOwner = $certificate->user_id === $user->id;
-        $canManage = $user->can('courses.manage') || $user->can('enrollments.manage') || $user->can('reports.view');
+        $canManage = $user->can('courses.manage') || $user->can('reports.view');
 
         abort_unless($isOwner || $canManage, 403);
 

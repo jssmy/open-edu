@@ -3,11 +3,9 @@
 use App\Modules\Assessments\Infrastructure\Http\AssessmentController;
 use App\Modules\Courses\Infrastructure\Http\ContentController;
 use App\Modules\Courses\Infrastructure\Http\ContentImageController;
-use App\Modules\Courses\Infrastructure\Http\CourseCategoryController;
 use App\Modules\Courses\Infrastructure\Http\CourseController;
 use App\Modules\Courses\Infrastructure\Http\CourseCoverController;
 use App\Modules\Enrollments\Infrastructure\Http\CourseEnrollmentController;
-use App\Modules\Enrollments\Infrastructure\Http\EnrollmentController;
 use App\Modules\Identity\Infrastructure\Http\AuthController;
 use App\Modules\Identity\Infrastructure\Http\PasswordController;
 use App\Modules\Identity\Infrastructure\Http\RoleController;
@@ -18,8 +16,12 @@ use App\Modules\Reports\Infrastructure\Http\ReportController;
 use App\Modules\Scheduling\Infrastructure\Http\ClassDispatcherController;
 use App\Modules\Scheduling\Infrastructure\Http\ClassroomController;
 use App\Modules\Scheduling\Infrastructure\Http\SchedulingController;
+use App\Modules\Scheduling\Infrastructure\Http\StudentClassController;
 use App\Modules\Scheduling\Infrastructure\Http\TeacherClassController;
 use App\Modules\Students\Infrastructure\Http\StudentController;
+use App\Modules\Volunteering\Infrastructure\Http\AdminConstancyRequestController;
+use App\Modules\Volunteering\Infrastructure\Http\AdminSurveyQuestionController;
+use App\Modules\Volunteering\Infrastructure\Http\TeacherVolunteeringController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -65,7 +67,6 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('can:courses.manage')->group(function () {
-        Route::post('/course-categories', [CourseCategoryController::class, 'store'])->name('course-categories.store');
         Route::post('/courses', [CourseController::class, 'store'])->name('courses.store');
         Route::put('/courses/{course}', [CourseController::class, 'update'])->name('courses.update');
         Route::delete('/courses/{course}', [CourseController::class, 'destroy'])->name('courses.destroy');
@@ -107,14 +108,6 @@ Route::middleware('auth')->group(function () {
         Route::patch('/students/{studentId}/status', [StudentController::class, 'status'])->name('students.status');
     });
 
-    Route::middleware('can:enrollments.manage')->group(function () {
-        Route::get('/enrollments', [EnrollmentController::class, 'index'])->name('enrollments.index');
-        Route::post('/enrollments', [EnrollmentController::class, 'store'])->name('enrollments.offering.store');
-        Route::delete('/enrollments/{enrollment}', [EnrollmentController::class, 'destroy'])->name('enrollments.destroy');
-        Route::post('/courses/{courseId}/enrollments', [CourseEnrollmentController::class, 'store'])->name('enrollments.store');
-        Route::patch('/enrollments/{enrollment}/status', [EnrollmentController::class, 'status'])->name('enrollments.status');
-    });
-
     Route::get('/my/courses', function (Request $request) {
         if ($request->user()->hasRole('estudiante')) {
             return redirect()->route('my.classes.index');
@@ -138,7 +131,6 @@ Route::middleware('auth')->group(function () {
         ->name('progress.course');
 
     Route::middleware('can:reports.view')->group(function () {
-        Route::get('/reports/enrollments', [ReportController::class, 'enrollments'])->name('reports.enrollments');
         Route::get('/reports/progress', [ReportController::class, 'progress'])->name('reports.progress');
         Route::get('/reports/results', [ReportController::class, 'results'])->name('reports.results');
     });
@@ -165,6 +157,10 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/my/classes', ClassDispatcherController::class)->name('my.classes.index');
+    Route::post('/my/classes/{offering}/enroll', [StudentClassController::class, 'enroll'])
+        ->name('my.classes.enroll');
+    Route::delete('/my/classes/{offering}/unenroll', [StudentClassController::class, 'unenroll'])
+        ->name('my.classes.unenroll');
 
     Route::middleware('can:scheduling.view-own')->group(function () {
         Route::get('/my/schedule', [SchedulingController::class, 'mySchedule'])->name('scheduling.my');
@@ -191,4 +187,40 @@ Route::middleware('auth')->group(function () {
         ->name('assessments.results');
     Route::get('/assessments/{assessment}/review', [AssessmentController::class, 'review'])
         ->name('assessments.review');
+
+    Route::middleware('can:volunteering.manage')->group(function () {
+        Route::get('/admin/volunteering/questions', [AdminSurveyQuestionController::class, 'index'])
+            ->name('admin.volunteering.questions.index');
+        Route::post('/admin/volunteering/questions', [AdminSurveyQuestionController::class, 'store'])
+            ->name('admin.volunteering.questions.store');
+        Route::put('/admin/volunteering/questions/{question}', [AdminSurveyQuestionController::class, 'update'])
+            ->name('admin.volunteering.questions.update');
+        Route::patch('/admin/volunteering/questions/reorder', [AdminSurveyQuestionController::class, 'reorder'])
+            ->name('admin.volunteering.questions.reorder');
+        Route::patch('/admin/volunteering/questions/{question}/toggle', [AdminSurveyQuestionController::class, 'toggle'])
+            ->name('admin.volunteering.questions.toggle');
+        Route::delete('/admin/volunteering/questions/{question}', [AdminSurveyQuestionController::class, 'destroy'])
+            ->name('admin.volunteering.questions.destroy');
+
+        Route::get('/admin/volunteering/requests', [AdminConstancyRequestController::class, 'index'])
+            ->name('admin.volunteering.requests.index');
+        Route::get('/admin/volunteering/requests/{constancyRequest}', [AdminConstancyRequestController::class, 'show'])
+            ->name('admin.volunteering.requests.show');
+        Route::post('/admin/volunteering/requests/{constancyRequest}/approve', [AdminConstancyRequestController::class, 'approve'])
+            ->name('admin.volunteering.requests.approve');
+        Route::post('/admin/volunteering/requests/{constancyRequest}/reject', [AdminConstancyRequestController::class, 'reject'])
+            ->name('admin.volunteering.requests.reject');
+    });
+
+    Route::middleware('can:volunteering.request')->group(function () {
+        Route::get('/teacher/volunteering', [TeacherVolunteeringController::class, 'index'])
+            ->name('teacher.volunteering.index');
+        Route::get('/teacher/volunteering/offerings/{courseOffering}/survey', [TeacherVolunteeringController::class, 'survey'])
+            ->name('teacher.volunteering.survey');
+        Route::post('/teacher/volunteering/offerings/{courseOffering}/survey', [TeacherVolunteeringController::class, 'submit'])
+            ->name('teacher.volunteering.submit');
+    });
+
+    Route::get('/volunteering/constancies/{constancy}/download', [TeacherVolunteeringController::class, 'download'])
+        ->name('volunteering.constancies.download');
 });

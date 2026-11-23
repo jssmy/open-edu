@@ -41,11 +41,6 @@ final class PermissionDictionary
             'module' => 'Estudiantes',
             'description' => 'Ver información y avance de estudiantes.',
         ],
-        'enrollments.manage' => [
-            'label' => 'Gestión de matrículas',
-            'module' => 'Matrículas',
-            'description' => 'Matricular y desmatricular estudiantes en clases y grupos.',
-        ],
         'assessments.manage' => [
             'label' => 'Gestión de evaluaciones',
             'module' => 'Evaluaciones',
@@ -70,6 +65,16 @@ final class PermissionDictionary
             'label' => 'Aula de estudio interactiva',
             'module' => 'Aprendizaje',
             'description' => 'Acceso al reproductor de lecciones y estudio para estudiantes.',
+        ],
+        'volunteering.manage' => [
+            'label' => 'Gestión de encuestas y constancias de voluntariado',
+            'module' => 'Voluntariado',
+            'description' => 'Administrar preguntas de encuesta ONG y aprobar o rechazar solicitudes de constancia docente.',
+        ],
+        'volunteering.request' => [
+            'label' => 'Encuestas ONG y constancias de voluntariado',
+            'module' => 'Voluntariado',
+            'description' => 'Responder encuestas ONG tras dictar cursos programados y descargar constancias de voluntariado.',
         ],
     ];
 

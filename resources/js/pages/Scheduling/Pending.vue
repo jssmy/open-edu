@@ -66,7 +66,6 @@ const form = useForm({
     group_code: 'GRP-01',
     starts_on: todayIso,
     ends_on: '2026-12-31',
-    max_students: '30',
     modality: 'in_person' as 'in_person' | 'virtual' | 'hybrid',
     classroom_id: props.classrooms[0] ? String(props.classrooms[0].id) : '',
     session_title: 'Sesión 1',
@@ -93,7 +92,6 @@ function submitComplete(): void {
             group_code: '',
             starts_on: form.starts_on,
             ends_on: form.ends_on,
-            max_students: Number(form.max_students),
             modality: form.modality,
             status: 'published',
             teacher_ids: row.teacher_ids?.length ? row.teacher_ids : [row.teacher_id],
@@ -193,14 +191,9 @@ function submitComplete(): void {
             @close="selectedRow = null"
         >
             <form class="flex flex-col gap-3" @submit.prevent="submitComplete">
-                <div class="grid grid-cols-2 gap-3">
-                    <FormField id="pending-group" label="Código del grupo (autogenerado)">
-                        <Input id="pending-group" v-model="form.group_code" :disabled="true" />
-                    </FormField>
-                    <FormField id="pending-max" label="Cupos máximos">
-                        <Input id="pending-max" v-model="form.max_students" type="number" min="1" />
-                    </FormField>
-                </div>
+                <FormField id="pending-group" label="Código del grupo (autogenerado)">
+                    <Input id="pending-group" v-model="form.group_code" :disabled="true" />
+                </FormField>
                 <div class="grid grid-cols-2 gap-3">
                     <FormField id="pending-starts" label="Fecha de inicio">
                         <Input id="pending-starts" v-model="form.starts_on" type="date" />

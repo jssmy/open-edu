@@ -20,7 +20,6 @@ class CourseOfferingFactory extends Factory
             'group_code' => 'GRP-'.$this->faker->unique()->numerify('###'),
             'starts_on' => now()->subDays(5)->toDateString(),
             'ends_on' => now()->addMonths(3)->toDateString(),
-            'max_students' => 30,
             'modality' => 'virtual',
             'status' => 'published',
         ];

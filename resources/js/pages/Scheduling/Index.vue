@@ -221,7 +221,6 @@ const form = useForm({
     group_code: props.courses[0] ? nextGroupCodeForCourse(props.courses[0].id) : 'GRP-01',
     starts_on: todayIso,
     ends_on: '2026-12-31',
-    max_students: '30',
     modality: 'in_person' as 'in_person' | 'virtual' | 'hybrid',
     status: 'published' as 'draft' | 'published' | 'in_progress' | 'finished' | 'cancelled',
     teacher_id: props.teachers[0] ? String(props.teachers[0].id) : '',
@@ -249,7 +248,6 @@ function openCreate(initialBlock?: CalendarSelection): void {
     form.group_code = nextGroupCodeForCourse(form.course_id);
     form.starts_on = todayIso;
     form.ends_on = '2026-12-31';
-    form.max_students = String(props.classrooms[0]?.capacity ?? 30);
     form.modality = 'in_person';
     form.status = 'published';
     form.teacher_id = activeTeacher;
@@ -284,7 +282,6 @@ function openEdit(row: OfferingRow): void {
     form.group_code = row.group_code;
     form.starts_on = row.starts_on;
     form.ends_on = row.ends_on;
-    form.max_students = String(row.max_students);
     form.modality = row.modality;
     form.status = row.raw_status === 'draft' || row.raw_status === 'cancelled' ? row.raw_status : 'published';
     form.teacher_id = row.teacher_ids[0] ? String(row.teacher_ids[0]) : '';
@@ -326,7 +323,6 @@ function saveSchedule(): void {
         group_code: editingId.value ? form.group_code : '',
         starts_on: form.starts_on,
         ends_on: form.ends_on,
-        max_students: Number(form.max_students),
         modality: form.modality,
         status: form.status,
         teacher_id: teacherId,
@@ -534,14 +530,9 @@ async function confirmDelete(row: OfferingRow): Promise<void> {
                 <span class="text-sm">{{ row.teacher_name }}</span>
             </template>
             <template #cell-modality="{ row }">
-                <div class="flex flex-col gap-1">
-                    <Badge :variant="row.modality === 'virtual' ? 'neutral' : 'success'">
-                        {{ modalityLabels[String(row.modality)] ?? row.modality }}
-                    </Badge>
-                    <span class="text-xs text-text-muted">
-                        Vacantes: <strong class="text-text">{{ row.available_spots }}</strong> / {{ row.max_students }}
-                    </span>
-                </div>
+                <Badge :variant="row.modality === 'virtual' ? 'neutral' : 'success'">
+                    {{ modalityLabels[String(row.modality)] ?? row.modality }}
+                </Badge>
             </template>
             <template #cell-sessions="{ row }">
                 <ul class="space-y-1 text-xs">
@@ -626,15 +617,12 @@ async function confirmDelete(row: OfferingRow): Promise<void> {
                     </FormField>
                 </div>
 
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FormField id="schedule-starts-on" label="Fecha de inicio" :error="form.errors.starts_on">
                         <Input id="schedule-starts-on" v-model="form.starts_on" type="date" />
                     </FormField>
                     <FormField id="schedule-ends-on" label="Fecha de fin" :error="form.errors.ends_on">
                         <Input id="schedule-ends-on" v-model="form.ends_on" type="date" />
-                    </FormField>
-                    <FormField id="schedule-max-students" label="Cupos máximos" :error="form.errors.max_students">
-                        <Input id="schedule-max-students" v-model="form.max_students" type="number" min="1" />
                     </FormField>
                 </div>
 

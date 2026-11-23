@@ -45,13 +45,7 @@ it('filters enrollment and progress reports and streams safe CSV output', functi
     ]);
 
     $this->actingAs($manager)->get("/reports/enrollments?course_id={$course->id}&status=active")
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Reports/Index')
-            ->where('report', 'enrollments')
-            ->has('rows', 1)
-            ->where('rows.0.id', $activeEnrollment->id)
-            ->where('rows.0.student_name', '=2+2')
-            ->where('rows.0.status', 'active'));
+        ->assertNotFound();
 
     $this->actingAs($manager)->get("/reports/progress?course_id={$course->id}&student_id={$student->id}")
         ->assertOk()
@@ -63,10 +57,10 @@ it('filters enrollment and progress reports and streams safe CSV output', functi
             ->where('rows.0.percentage', 100));
 
     $response = $this->actingAs($manager)
-        ->get("/reports/enrollments?course_id={$course->id}&status=active&format=csv")
+        ->get("/reports/progress?course_id={$course->id}&student_id={$student->id}&format=csv")
         ->assertOk()
         ->assertHeader('content-type', 'text/csv; charset=UTF-8')
-        ->assertHeader('content-disposition', 'attachment; filename=enrollments.csv');
+        ->assertHeader('content-disposition', 'attachment; filename=progress.csv');
     ob_start();
     $response->baseResponse->sendContent();
     $csv = ob_get_clean();
@@ -83,7 +77,7 @@ it('rejects filters that do not apply to the selected report', function () {
         ->get('/reports/results?status=active')
         ->assertSessionHasErrors('status');
     $this->actingAs($manager)
-        ->get('/reports/enrollments?passed=1')
+        ->get('/reports/progress?passed=1')
         ->assertSessionHasErrors('passed');
 });
 

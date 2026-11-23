@@ -38,14 +38,6 @@ class ReportController extends Controller
         ]);
     }
 
-    public function enrollments(
-        Request $request,
-        GetReports $reports,
-        CsvExporter $csvExporter,
-    ): Response|StreamedResponse {
-        return $this->report($request, ReportType::Enrollments, $reports, $csvExporter);
-    }
-
     public function progress(
         Request $request,
         GetReports $reports,

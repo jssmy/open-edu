@@ -13,6 +13,7 @@ use App\Modules\Scheduling\Domain\CourseSession as DomainSession;
 use App\Modules\Scheduling\Domain\SessionStatus;
 use App\Modules\Scheduling\Infrastructure\Models\CourseOffering;
 use App\Modules\Scheduling\Infrastructure\Models\CourseSession;
+use App\Modules\Students\Infrastructure\Models\Student;
 use App\Shared\Exceptions\DomainException;
 use Illuminate\Support\Facades\DB;
 
@@ -37,7 +38,7 @@ final class EloquentEnrollmentRepository implements EnrollmentRepository
 
     public function create(int $studentId, int $courseId, ?int $courseOfferingId = null): EnrollmentRecord
     {
-        $course = Course::query()->with('category:id,role_name')->find($courseId);
+        $course = Course::query()->find($courseId);
         if ($course !== null && $course->effectiveRoleName() !== 'estudiante') {
             throw new DomainException('Este curso no pertenece a una categoría de estudiantes.', 'course');
         }
@@ -70,7 +71,7 @@ final class EloquentEnrollmentRepository implements EnrollmentRepository
     {
         return DB::transaction(function () use ($studentId, $courseOfferingId, $detector): EnrollmentRecord {
             $offering = CourseOffering::query()
-                ->with(['course.category:id,role_name', 'sessions'])
+                ->with(['course', 'sessions'])
                 ->lockForUpdate()
                 ->find($courseOfferingId);
 
@@ -100,19 +101,7 @@ final class EloquentEnrollmentRepository implements EnrollmentRepository
                 ->first();
 
             if ($existing !== null && $existing->status !== EnrollmentStatus::Cancelled) {
-                throw new DomainException('El estudiante ya cuenta con una matrícula activa en este curso.', 'student_id');
-            }
-
-            $activeCount = Enrollment::query()
-                ->where('course_offering_id', $offering->id)
-                ->where('status', EnrollmentStatus::Active)
-                ->count();
-
-            if ($activeCount >= $offering->max_students) {
-                throw new DomainException(
-                    'La programación académica seleccionada no tiene cupos disponibles (0 vacantes).',
-                    'course_offering_id',
-                );
+                throw new DomainException('Ya cuentas con una inscripción activa en este curso.', 'course_offering_id');
             }
 
             $proposedSessions = $offering->sessions
@@ -146,8 +135,11 @@ final class EloquentEnrollmentRepository implements EnrollmentRepository
                 );
             }
 
+            $studentUserId = Student::query()->whereKey($studentId)->value('user_id');
+
             if ($existing !== null) {
                 $existing->update([
+                    'user_id' => $studentUserId,
                     'course_offering_id' => $offering->id,
                     'status' => EnrollmentStatus::Active,
                     'enrolled_at' => now(),
@@ -158,6 +150,7 @@ final class EloquentEnrollmentRepository implements EnrollmentRepository
 
             $created = Enrollment::query()->create([
                 'student_id' => $studentId,
+                'user_id' => $studentUserId,
                 'course_id' => $offering->course_id,
                 'course_offering_id' => $offering->id,
                 'status' => EnrollmentStatus::Active,
@@ -176,7 +169,7 @@ final class EloquentEnrollmentRepository implements EnrollmentRepository
                 throw new DomainException('El usuario no se encuentra activo.', 'course_id');
             }
 
-            $course = Course::query()->with('category:id,role_name')->lockForUpdate()->find($courseId);
+            $course = Course::query()->lockForUpdate()->find($courseId);
             if ($course === null || $course->status !== 'published') {
                 throw new DomainException('Solo puedes inscribirte en cursos publicados.', 'course_id');
             }

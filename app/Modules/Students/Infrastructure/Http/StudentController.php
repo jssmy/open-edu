@@ -61,7 +61,6 @@ class StudentController extends Controller
             'student' => $this->present($record),
             'courses' => $this->students->coursesWithProgressAndAssessments($studentId, $teacherId),
             'canManageStudents' => $request->user()->can('students.manage'),
-            'canManageEnrollments' => $request->user()->can('enrollments.manage'),
         ]);
     }
 

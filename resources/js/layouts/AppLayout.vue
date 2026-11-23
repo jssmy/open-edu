@@ -69,14 +69,6 @@ const navigationGroups = computed(() => {
             matches: ['/students'],
         },
         {
-            href: '/enrollments',
-            label: 'Matrículas',
-            description: 'Matricula estudiantes en clases',
-            icon: 'students',
-            permission: 'enrollments.manage',
-            matches: ['/enrollments'],
-        },
-        {
             href: '/my/classes',
             label: 'Mis clases',
             description: 'Accede a tus clases y horarios',
@@ -117,12 +109,36 @@ const navigationGroups = computed(() => {
             matches: ['/roles'],
         },
         {
-            href: '/reports/enrollments',
+            href: '/reports/progress',
             label: 'Reportes',
             description: 'Consulta los informes académicos',
             icon: 'reports',
             permission: 'reports.view',
-            matches: ['/reports/enrollments', '/reports/progress', '/reports/results'],
+            matches: ['/reports/progress', '/reports/results'],
+        },
+        {
+            href: '/teacher/volunteering',
+            label: 'Constancias de Voluntariado',
+            description: 'Encuestas ONG y constancias por cursos dictados',
+            icon: 'progress',
+            permission: 'volunteering.request',
+            matches: ['/teacher/volunteering'],
+        },
+        {
+            href: '/admin/volunteering/requests',
+            label: 'Solicitudes de Constancia',
+            description: 'Aprueba solicitudes y emite constancias docentes',
+            icon: 'results',
+            permission: 'volunteering.manage',
+            matches: ['/admin/volunteering/requests'],
+        },
+        {
+            href: '/admin/volunteering/questions',
+            label: 'Encuestas ONG',
+            description: 'Configura preguntas de experiencia para voluntarios',
+            icon: 'reports',
+            permission: 'volunteering.manage',
+            matches: ['/admin/volunteering/questions'],
         },
     ];
 
@@ -141,8 +157,8 @@ const navigationGroups = computed(() => {
                         'scheduling.manage',
                         'scheduling.view-own',
                         'students.view',
-                        'enrollments.manage',
                         'study',
+                        'volunteering.request',
                     ].includes(link.permission),
             ),
         },
@@ -151,7 +167,9 @@ const navigationGroups = computed(() => {
             links: links.filter(
                 (link) =>
                     link.permission &&
-                    ['users.manage', 'roles.manage', 'reports.view'].includes(link.permission),
+                    ['users.manage', 'roles.manage', 'reports.view', 'volunteering.manage'].includes(
+                        link.permission,
+                    ),
             ),
         },
     ]

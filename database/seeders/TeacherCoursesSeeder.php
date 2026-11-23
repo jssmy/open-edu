@@ -4,9 +4,7 @@ namespace Database\Seeders;
 
 use App\Modules\Assessments\Infrastructure\Models\Assessment;
 use App\Modules\Assessments\Infrastructure\Models\Question;
-use App\Modules\Courses\Domain\CourseTargetAudience;
 use App\Modules\Courses\Infrastructure\Models\Course;
-use App\Modules\Courses\Infrastructure\Models\CourseCategory;
 use App\Shared\RichText\RichTextDocumentValidator;
 use Illuminate\Database\Seeder;
 
@@ -14,18 +12,6 @@ class TeacherCoursesSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(CourseCategorySeeder::class);
-
-        $onboardingCategory = CourseCategory::query()
-            ->where('slug', 'onboarding')
-            ->firstOrFail();
-
-        $capacitacionCategory = CourseCategory::query()
-            ->where('slug', 'capacitacion')
-            ->firstOrFail();
-
-        $this->assignStudentCategoriesToUncategorizedStudentCourses();
-
         // Renombrar cursos previos si fueron sembrados con el nombre antiguo
         Course::query()
             ->where('name', 'Onboarding Docente: Cultura y Metodología Open-Edu')
@@ -35,20 +21,15 @@ class TeacherCoursesSeeder extends Seeder
             ->update(['name' => 'Dominio del Aula Virtual y Gestión de Clases']);
 
         foreach ($this->teacherCourseDefinitions() as $definition) {
-            $category = $definition['category_slug'] === 'onboarding'
-                ? $onboardingCategory
-                : $capacitacionCategory;
-
             $course = Course::query()->updateOrCreate(
                 ['name' => $definition['name']],
                 [
-                    'category_id' => $category->id,
-                    'target_audience' => CourseTargetAudience::Teacher->value,
+                    'target_role' => 'docente',
                     'issues_certificate' => $definition['issues_certificate'],
                     'description' => RichTextDocumentValidator::fromPlainText($definition['description']),
                     'objectives' => RichTextDocumentValidator::fromPlainText($definition['objectives']),
                     'intro_video_provider' => 'youtube',
-                    'intro_video_id' => $definition['video'],
+                    'intro_video_id' => '2B9QTg_-nyc',
                     'status' => 'published',
                 ],
             );
@@ -75,43 +56,6 @@ class TeacherCoursesSeeder extends Seeder
             if ($definition['assessment'] !== null) {
                 $this->seedAssessment($course, $definition['assessment']);
             }
-        }
-    }
-
-    private function assignStudentCategoriesToUncategorizedStudentCourses(): void
-    {
-        $studentCategories = CourseCategory::query()
-            ->where('role_name', 'estudiante')
-            ->where('is_active', true)
-            ->orderBy('id')
-            ->get()
-            ->keyBy('slug');
-
-        if ($studentCategories->isEmpty()) {
-            return;
-        }
-
-        $digitalId = $studentCategories->get('digital')?->id;
-        $logicaId = $studentCategories->get('logica')?->id;
-        $creatividadId = $studentCategories->get('creatividad')?->id;
-        $expresionId = $studentCategories->get('expresion')?->id;
-        $fallbackId = $studentCategories->first()->id;
-
-        $uncategorizedCourses = Course::query()
-            ->whereNull('category_id')
-            ->where('target_audience', CourseTargetAudience::Student->value)
-            ->get();
-
-        foreach ($uncategorizedCourses as $course) {
-            $lowerName = mb_strtolower($course->name);
-            $categoryId = match (true) {
-                str_contains($lowerName, 'datos') || str_contains($lowerName, 'sql') || str_contains($lowerName, 'automático') => $logicaId ?? $fallbackId,
-                str_contains($lowerName, 'diseño') || str_contains($lowerName, 'html') || str_contains($lowerName, 'react') => $creatividadId ?? $fallbackId,
-                str_contains($lowerName, 'introducción') || str_contains($lowerName, 'herramientas') => $expresionId ?? $fallbackId,
-                default => $digitalId ?? $fallbackId,
-            };
-
-            $course->update(['category_id' => $categoryId]);
         }
     }
 
@@ -200,7 +144,7 @@ class TeacherCoursesSeeder extends Seeder
             [
                 'title' => "Cápsula en video: {$title}",
                 'type' => 'video',
-                'content' => 'https://www.youtube.com/watch?v='.$unit['video'],
+                'content' => 'https://www.youtube.com/watch?v=2B9QTg_-nyc',
             ],
             [
                 'title' => "Recurso complementario: {$unit['link']['title']}",

@@ -40,7 +40,7 @@ class UpcomingCourseOfferingsSeeder extends Seeder
         $today = CarbonImmutable::now()->startOfDay();
 
         // Definición de cursos que están por empezar (fechas futuras escalonadas)
-        /** @var list<array{course_name: string, group_code: string, modality: string, starts_in_days: int, duration_weeks: int, max_students: int}> $upcomingBlueprints */
+        /** @var list<array{course_name: string, group_code: string, modality: string, starts_in_days: int, duration_weeks: int}> $upcomingBlueprints */
         $upcomingBlueprints = [
             [
                 'course_name' => 'Bases de Datos con SQL',
@@ -48,7 +48,6 @@ class UpcomingCourseOfferingsSeeder extends Seeder
                 'modality' => 'virtual',
                 'starts_in_days' => 3, // Inicia en 3 días
                 'duration_weeks' => 8,
-                'max_students' => 30,
             ],
             [
                 'course_name' => 'Análisis de Datos con Python',
@@ -56,7 +55,6 @@ class UpcomingCourseOfferingsSeeder extends Seeder
                 'modality' => 'hybrid',
                 'starts_in_days' => 7, // Inicia en 1 semana
                 'duration_weeks' => 10,
-                'max_students' => 25,
             ],
             [
                 'course_name' => 'Introducción al Aprendizaje Automático',
@@ -64,7 +62,6 @@ class UpcomingCourseOfferingsSeeder extends Seeder
                 'modality' => 'in_person',
                 'starts_in_days' => 12, // Inicia en 12 días
                 'duration_weeks' => 8,
-                'max_students' => 20,
             ],
             [
                 'course_name' => 'Desarrollo Web con React',
@@ -72,7 +69,6 @@ class UpcomingCourseOfferingsSeeder extends Seeder
                 'modality' => 'virtual',
                 'starts_in_days' => 15, // Inicia en 15 días
                 'duration_weeks' => 8,
-                'max_students' => 35,
             ],
             [
                 'course_name' => 'Contenedores con Docker',
@@ -80,7 +76,6 @@ class UpcomingCourseOfferingsSeeder extends Seeder
                 'modality' => 'hybrid',
                 'starts_in_days' => 21, // Inicia en 3 semanas
                 'duration_weeks' => 6,
-                'max_students' => 25,
             ],
             [
                 'course_name' => 'APIs con Node.js',
@@ -88,7 +83,6 @@ class UpcomingCourseOfferingsSeeder extends Seeder
                 'modality' => 'virtual',
                 'starts_in_days' => 30, // Inicia en 1 mes
                 'duration_weeks' => 8,
-                'max_students' => 30,
             ],
         ];
 
@@ -122,7 +116,6 @@ class UpcomingCourseOfferingsSeeder extends Seeder
                 [
                     'starts_on' => $startsOn,
                     'ends_on' => $endsOn,
-                    'max_students' => $blueprint['max_students'],
                     'modality' => $blueprint['modality'],
                     'status' => 'published',
                 ]

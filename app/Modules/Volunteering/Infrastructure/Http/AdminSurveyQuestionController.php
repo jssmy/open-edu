@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Modules\Volunteering\Infrastructure\Http;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Volunteering\Application\DeleteSurveyQuestion;
+use App\Modules\Volunteering\Application\ListSurveyQuestions;
+use App\Modules\Volunteering\Application\ReorderSurveyQuestions;
+use App\Modules\Volunteering\Application\SaveSurveyQuestion;
+use App\Modules\Volunteering\Application\ToggleSurveyQuestionStatus;
+use App\Modules\Volunteering\Domain\QuestionType;
+use App\Modules\Volunteering\Domain\SurveyQuestion;
+use App\Modules\Volunteering\Infrastructure\Http\Requests\ReorderSurveyQuestionsRequest;
+use App\Modules\Volunteering\Infrastructure\Http\Requests\SaveSurveyQuestionRequest;
+use DomainException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+use InvalidArgumentException;
+
+class AdminSurveyQuestionController extends Controller
+{
+    public function index(ListSurveyQuestions $listQuestions): Response
+    {
+        $questions = array_map(
+            static fn (SurveyQuestion $q): array => [
+                'id' => $q->id,
+                'prompt' => $q->prompt,
+                'type' => $q->type->value,
+                'type_label' => $q->type->label(),
+                'options' => $q->options ?? [],
+                'is_required' => $q->isRequired,
+                'is_active' => $q->isActive,
+                'sort_order' => $q->sortOrder,
+            ],
+            $listQuestions(onlyActive: false),
+        );
+
+        $questionTypes = array_map(
+            static fn (QuestionType $type): array => [
+                'value' => $type->value,
+                'label' => $type->label(),
+                'requires_options' => $type->requiresOptions(),
+            ],
+            QuestionType::cases(),
+        );
+
+        return Inertia::render('Admin/Volunteering/SurveyQuestions', [
+            'questions' => $questions,
+            'questionTypes' => $questionTypes,
+        ]);
+    }
+
+    public function store(SaveSurveyQuestionRequest $request, SaveSurveyQuestion $saveQuestion): RedirectResponse
+    {
+        try {
+            $saveQuestion(
+                questionId: null,
+                prompt: (string) $request->validated('prompt'),
+                type: QuestionType::from((string) $request->validated('type')),
+                options: $request->validated('options'),
+                isRequired: (bool) $request->validated('is_required'),
+                isActive: (bool) $request->validated('is_active'),
+                actorId: (int) $request->user()->id,
+            );
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['prompt' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Pregunta de encuesta creada correctamente.');
+    }
+
+    public function update(int $question, SaveSurveyQuestionRequest $request, SaveSurveyQuestion $saveQuestion): RedirectResponse
+    {
+        try {
+            $saveQuestion(
+                questionId: $question,
+                prompt: (string) $request->validated('prompt'),
+                type: QuestionType::from((string) $request->validated('type')),
+                options: $request->validated('options'),
+                isRequired: (bool) $request->validated('is_required'),
+                isActive: (bool) $request->validated('is_active'),
+                actorId: (int) $request->user()->id,
+            );
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['prompt' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Pregunta actualizada correctamente.');
+    }
+
+    public function reorder(ReorderSurveyQuestionsRequest $request, ReorderSurveyQuestions $reorder): RedirectResponse
+    {
+        /** @var list<int> $ids */
+        $ids = array_map('intval', $request->validated('ordered_ids'));
+        $reorder($ids, (int) $request->user()->id);
+
+        return back()->with('success', 'Orden de preguntas actualizado.');
+    }
+
+    public function toggle(int $question, Request $request, ToggleSurveyQuestionStatus $toggle): RedirectResponse
+    {
+        try {
+            $toggle($question, (int) $request->user()->id);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Estado de la pregunta actualizado.');
+    }
+
+    public function destroy(int $question, Request $request, DeleteSurveyQuestion $deleteQuestion): RedirectResponse
+    {
+        try {
+            $deleteQuestion($question, (int) $request->user()->id);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Pregunta eliminada del catálogo.');
+    }
+}

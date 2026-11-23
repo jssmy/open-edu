@@ -48,11 +48,7 @@ $studentManagementRoutes = [
     ['PATCH', '/students/999999/status', ['is_active' => false]],
 ];
 
-$enrollmentManagementRoutes = [
-    ['GET', '/enrollments', []],
-    ['POST', '/enrollments', []],
-    ['POST', '/courses/{courseId}/enrollments', []],
-];
+$enrollmentManagementRoutes = [];
 
 $routeAccessCases = [];
 foreach ([

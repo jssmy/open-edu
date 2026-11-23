@@ -36,7 +36,7 @@ class CourseFactory extends Factory
                 ]],
             ],
             'status' => 'draft',
-            'target_audience' => 'student',
+            'target_role' => 'estudiante',
             'issues_certificate' => true,
         ];
     }
@@ -51,7 +51,7 @@ class CourseFactory extends Factory
     public function forTeachers(): static
     {
         return $this->state(fn (array $attributes): array => [
-            'target_audience' => 'teacher',
+            'target_role' => 'docente',
         ]);
     }
 }

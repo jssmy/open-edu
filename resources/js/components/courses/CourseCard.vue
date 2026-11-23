@@ -20,11 +20,7 @@ export interface CourseCardItem {
     cover_url: string;
     units_count?: number;
     status?: CourseStatus;
-    category_id?: number | null;
-    category_name?: string | null;
-    category_role_name?: string | null;
-    category?: { id: number; name: string; slug: string; role_name?: string } | null;
-    target_audience?: 'student' | 'teacher';
+    target_role?: string;
     issues_certificate?: boolean;
     is_enrolled?: boolean;
     study_url?: string | null;
@@ -41,10 +37,6 @@ const { statusLabel, statusVariant } = useCourses();
 
 const targetHref = computed(
     () => props.detailHref ?? props.course.study_url ?? `/courses/${props.course.id}`,
-);
-
-const categoryLabel = computed(
-    () => props.course.category_name ?? props.course.category?.name ?? null,
 );
 
 const summaryText = computed(() => {
@@ -87,11 +79,6 @@ const metadataLine = computed(() => {
                     class="size-full object-cover transition duration-200 hover:scale-[1.02]"
                 />
             </Link>
-            <div v-if="categoryLabel" class="pointer-events-none absolute left-2 top-2 flex flex-wrap gap-1.5">
-                <Badge variant="neutral">
-                    {{ categoryLabel }}
-                </Badge>
-            </div>
             <div class="pointer-events-none absolute right-2 top-2 flex flex-wrap justify-end gap-1.5">
                 <slot name="badges">
                     <Badge v-if="course.status" :variant="statusVariant(course.status)">

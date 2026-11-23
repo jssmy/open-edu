@@ -20,7 +20,7 @@ class SaveSchedule
     ) {}
 
     /**
-     * @param  array{course_id:int,group_code:string,starts_on:string,ends_on:string,max_students:int,modality:string,status:string}  $data
+     * @param  array{course_id:int,group_code:string,starts_on:string,ends_on:string,modality:string,status:string}  $data
      * @param  list<int>  $teacherIds
      * @param  list<array{title:string,session_date:string,starts_at:string,ends_at:string,teacher_id:int,classroom_id?:?int,meeting_url?:?string,status?:string}>  $rawSessions
      */
@@ -76,7 +76,6 @@ class SaveSchedule
             groupCode: (string) $data['group_code'],
             startsOn: (string) $data['starts_on'],
             endsOn: (string) $data['ends_on'],
-            maxStudents: (int) $data['max_students'],
             modality: $modality,
             status: $status,
             teacherIds: $teacherIds,
@@ -118,7 +117,6 @@ class SaveSchedule
             'group_code' => trim((string) $data['group_code']),
             'starts_on' => (string) $data['starts_on'],
             'ends_on' => (string) $data['ends_on'],
-            'max_students' => (int) $data['max_students'],
             'modality' => $modality->value,
             'status' => $status->value,
         ];

@@ -57,7 +57,6 @@ it('updates offering freely across months, reassigns course_teacher, releases cl
 
     $this->assertDatabaseHas('course_offerings', [
         'id' => $offering->id,
-        'max_students' => 35,
         'modality' => 'virtual',
     ]);
     $this->assertDatabaseHas('course_sessions', [

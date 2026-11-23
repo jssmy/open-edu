@@ -1,25 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import CourseCard from '@/components/courses/CourseCard.vue';
 import Badge from '@/design-system/Badge.vue';
 import Button from '@/design-system/Button.vue';
 import EmptyState from '@/design-system/EmptyState.vue';
-import FormField from '@/design-system/FormField.vue';
 import IconButton from '@/design-system/IconButton.vue';
 import Input from '@/design-system/Input.vue';
-import Modal from '@/design-system/Modal.vue';
 import Pagination from '@/design-system/Pagination.vue';
 import Select from '@/design-system/Select.vue';
 import { useListFilters } from '@/services/listFilters';
-
-interface CategoryOption {
-    id: number;
-    name: string;
-    slug: string;
-    role_name?: string;
-}
 
 interface RoleOption {
     value: string;
@@ -33,9 +24,7 @@ interface CourseRow {
     cover_url: string;
     units_count: number;
     status: 'draft' | 'published' | 'deactivated';
-    category_id?: number | null;
-    category_name?: string | null;
-    category_role_name?: string | null;
+    target_role?: string;
     issues_certificate?: boolean;
     is_enrolled?: boolean;
     can_self_enroll?: boolean;
@@ -54,14 +43,12 @@ const props = withDefaults(
             data: CourseRow[];
             meta: { page: number; last_page: number; total: number; from: number; to: number };
         };
-        categories?: CategoryOption[];
         roles?: RoleOption[];
-        filters: { q: string; status: string; category_id?: string };
+        filters: { q: string; status: string; target_role?: string };
         canManageCourses: boolean;
         isRoleCatalogView?: boolean;
     }>(),
     {
-        categories: () => [],
         roles: () => [
             { value: 'estudiante', label: 'Estudiante' },
             { value: 'docente', label: 'Docente' },
@@ -73,10 +60,10 @@ const props = withDefaults(
 const { filters, goToPage, reset } = useListFilters('/courses', {
     q: props.filters.q ?? '',
     status: props.filters.status ?? '',
-    category_id: props.filters.category_id ?? '',
+    target_role: props.filters.target_role ?? '',
 });
 const hasFilters = computed(
-    () => filters.q !== '' || filters.status !== '' || filters.category_id !== '',
+    () => filters.q !== '' || filters.status !== '' || filters.target_role !== '',
 );
 
 const statusOptions = [
@@ -86,58 +73,12 @@ const statusOptions = [
     { value: 'deactivated', label: 'Desactivado' },
 ];
 
-const categoryOptions = computed(() => [
-    { value: '', label: 'Todas las categorías' },
-    ...props.categories.map((cat) => ({ value: String(cat.id), label: cat.name })),
+const roleFilterOptions = computed(() => [
+    { value: '', label: 'Todos los roles' },
+    ...props.roles,
 ]);
 
-const roleOptions = computed(() =>
-    props.roles && props.roles.length > 0
-        ? props.roles
-        : [
-              { value: 'estudiante', label: 'Estudiante' },
-              { value: 'docente', label: 'Docente' },
-          ],
-);
-
-const isCategoryModalOpen = ref(false);
-const categoryName = ref('');
-const categoryRoleName = ref('estudiante');
-const categoryForm = useForm({
-    name: '',
-    role_name: 'estudiante',
-});
-const categoryNameError = computed(() => categoryForm.errors.name);
-const categoryRoleError = computed(() => categoryForm.errors.role_name);
-const isCreatingCategory = computed(() => categoryForm.processing);
 const enrollingCourseId = ref<number | null>(null);
-
-function openCategoryModal(): void {
-    categoryName.value = '';
-    categoryRoleName.value = 'estudiante';
-    categoryForm.reset();
-    categoryForm.clearErrors();
-    isCategoryModalOpen.value = true;
-}
-
-function closeCategoryModal(): void {
-    isCategoryModalOpen.value = false;
-    categoryName.value = '';
-    categoryRoleName.value = 'estudiante';
-    categoryForm.reset();
-    categoryForm.clearErrors();
-}
-
-function submitCategory(): void {
-    categoryForm.name = categoryName.value;
-    categoryForm.role_name = categoryRoleName.value || 'estudiante';
-    categoryForm.post('/course-categories', {
-        preserveScroll: true,
-        onSuccess: () => {
-            closeCategoryModal();
-        },
-    });
-}
 
 function selfEnroll(courseId: number): void {
     if (enrollingCourseId.value !== null) {
@@ -171,13 +112,6 @@ function selfEnroll(courseId: number): void {
                 </p>
             </div>
             <div v-if="canManageCourses" class="flex flex-wrap items-center gap-2">
-                <Button
-                    variant="secondary"
-                    data-testid="open-create-category-modal"
-                    @click="openCategoryModal"
-                >
-                    Nueva categoría
-                </Button>
                 <Link
                     href="/courses/create"
                     class="inline-flex min-h-11 items-center justify-center rounded-control bg-primary px-4 py-2 text-sm font-medium text-white transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -192,9 +126,9 @@ function selfEnroll(courseId: number): void {
                 <label for="filter-q" class="mb-1 block text-xs text-text-muted">Buscar</label>
                 <Input id="filter-q" v-model="filters.q" placeholder="Nombre del curso o docente" />
             </div>
-            <div v-if="categories.length > 0" class="w-48">
-                <label for="filter-category" class="mb-1 block text-xs text-text-muted">Categoría</label>
-                <Select id="filter-category" v-model="filters.category_id" :options="categoryOptions" />
+            <div v-if="canManageCourses && roles.length > 0" class="w-48">
+                <label for="filter-target-role" class="mb-1 block text-xs text-text-muted">Rol destinatario</label>
+                <Select id="filter-target-role" v-model="filters.target_role" :options="roleFilterOptions" />
             </div>
             <div v-if="canManageCourses" class="w-48">
                 <label for="filter-status" class="mb-1 block text-xs text-text-muted">Estado</label>
@@ -269,14 +203,14 @@ function selfEnroll(courseId: number): void {
                     hasFilters
                         ? 'Sin resultados'
                         : isRoleCatalogView
-                          ? 'Aún no hay cursos publicados en tus categorías'
+                          ? 'Aún no hay cursos publicados para tu rol'
                           : 'Aún no hay cursos'
                 "
                 :description="
                     hasFilters
                         ? 'Prueba con otros filtros.'
                         : isRoleCatalogView
-                          ? 'Cuando se publiquen cursos en las categorías asignadas a tu rol, aparecerán aquí para que puedas inscribirte.'
+                          ? 'Cuando se publiquen cursos asignados a tu rol, aparecerán aquí para que puedas inscribirte.'
                           : 'Los cursos disponibles aparecerán aquí.'
                 "
             />
@@ -290,52 +224,5 @@ function selfEnroll(courseId: number): void {
             :to="courses.meta.to"
             @change="goToPage"
         />
-
-        <!-- Modal para crear nueva categoría con rol por defecto Estudiante -->
-        <Modal
-            :open="isCategoryModalOpen"
-            title="Crear nueva categoría de curso"
-            size="md"
-            @close="closeCategoryModal"
-        >
-            <form id="create-category-form" class="space-y-4" @submit.prevent="submitCategory">
-                <FormField
-                    id="category-name"
-                    label="Nombre de la categoría"
-                    :error="categoryNameError"
-                >
-                    <Input
-                        id="category-name"
-                        v-model="categoryName"
-                        placeholder="Ej. Innovación Pedagógica"
-                        :error="categoryNameError"
-                    />
-                </FormField>
-
-                <FormField
-                    id="category-role"
-                    label="Rol disponible para esta categoría"
-                    :error="categoryRoleError"
-                >
-                    <Select
-                        id="category-role"
-                        v-model="categoryRoleName"
-                        :options="roleOptions"
-                    />
-                </FormField>
-            </form>
-            <template #actions>
-                <div class="flex justify-end gap-2">
-                    <Button variant="secondary" @click="closeCategoryModal">Cancelar</Button>
-                    <Button
-                        type="submit"
-                        form="create-category-form"
-                        :loading="isCreatingCategory"
-                    >
-                        Guardar categoría
-                    </Button>
-                </div>
-            </template>
-        </Modal>
     </AppLayout>
 </template>

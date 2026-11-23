@@ -14,14 +14,14 @@ interface ScheduleRepository
     public function studentActiveSessions(int $studentId, ?int $exceptCourseId = null): array;
 
     /**
-     * @param  array{course_id:int,group_code:string,starts_on:string,ends_on:string,max_students:int,modality:string,status:string}  $data
+     * @param  array{course_id:int,group_code:string,starts_on:string,ends_on:string,modality:string,status:string}  $data
      * @param  list<int>  $teacherIds
      * @param  list<array{title:string,session_date:string,starts_at:string,ends_at:string,teacher_id:int,classroom_id?:?int,meeting_url?:?string,status?:string}>  $sessions
      */
     public function create(array $data, array $teacherIds, array $sessions): int;
 
     /**
-     * @param  array{course_id:int,group_code:string,starts_on:string,ends_on:string,max_students:int,modality:string,status:string}  $data
+     * @param  array{course_id:int,group_code:string,starts_on:string,ends_on:string,modality:string,status:string}  $data
      * @param  list<int>  $teacherIds
      * @param  list<array{id?:?int,title:string,session_date:string,starts_at:string,ends_at:string,teacher_id:int,classroom_id?:?int,meeting_url?:?string,status?:string}>  $sessions
      */

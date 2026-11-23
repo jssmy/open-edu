@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -24,14 +23,13 @@ class Course extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'category_id',
         'name',
         'description',
         'objectives',
         'intro_video_provider',
         'intro_video_id',
         'status',
-        'target_audience',
+        'target_role',
         'issues_certificate',
         'cover_path',
         'cover_mime',
@@ -39,7 +37,7 @@ class Course extends Model
 
     protected $attributes = [
         'status' => 'draft',
-        'target_audience' => 'student',
+        'target_role' => 'estudiante',
         'issues_certificate' => true,
     ];
 
@@ -51,7 +49,6 @@ class Course extends Model
     protected function casts(): array
     {
         return [
-            'category_id' => 'integer',
             'description' => 'array',
             'objectives' => 'array',
             'issues_certificate' => 'boolean',
@@ -59,29 +56,19 @@ class Course extends Model
         ];
     }
 
-    /** @return BelongsTo<CourseCategory, $this> */
-    public function category(): BelongsTo
-    {
-        return $this->belongsTo(CourseCategory::class, 'category_id');
-    }
-
     /**
-     * Filtra cursos cuyas categorías están dirigidas al rol estudiante (o cursos legacy sin categoría).
+     * Filtra cursos dirigidos al rol estudiante.
      *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
     public function scopeForStudentAudience(Builder $query): Builder
     {
-        return $query->where('target_audience', 'student')
-            ->where(function (Builder $inner): void {
-                $inner->whereNull('category_id')
-                    ->orWhereHas('category', fn (Builder $cat) => $cat->where('role_name', 'estudiante'));
-            });
+        return $query->where('target_role', 'estudiante');
     }
 
     /**
-     * Filtra cursos cuyas categorías están dirigidas a alguno de los roles indicados.
+     * Filtra cursos dirigidos a alguno de los roles indicados.
      *
      * @param  Builder<self>  $query
      * @param  list<string>|string  $roles
@@ -91,23 +78,14 @@ class Course extends Model
     {
         $roleList = is_array($roles) ? $roles : [$roles];
 
-        return $query->whereHas('category', fn (Builder $cat) => $cat->whereIn('role_name', $roleList));
+        return $query->whereIn('target_role', $roleList);
     }
 
     public function effectiveRoleName(): string
     {
-        if ($this->relationLoaded('category') && $this->category !== null) {
-            return $this->category->role_name;
-        }
-
-        if ($this->category_id !== null) {
-            $roleName = CourseCategory::query()->whereKey($this->category_id)->value('role_name');
-            if (is_string($roleName) && $roleName !== '') {
-                return $roleName;
-            }
-        }
-
-        return $this->target_audience === 'teacher' ? 'docente' : 'estudiante';
+        return is_string($this->target_role) && $this->target_role !== ''
+            ? $this->target_role
+            : 'estudiante';
     }
 
     /** @return HasMany<Certificate, $this> */

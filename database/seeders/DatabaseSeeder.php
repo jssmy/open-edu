@@ -10,8 +10,14 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             RolesAndPermissionsSeeder::class,
-            CourseCategorySeeder::class,
+            DemoDataSeeder::class,
+            CatalogDemoSeeder::class,
             TeacherCoursesSeeder::class,
+            SchedulingOfferingsSeeder::class,
+            UpcomingCourseOfferingsSeeder::class,
+            FinishedCourseOfferingsSeeder::class,
+            AssessmentSeeder::class,
+            VolunteeringSurveySeeder::class,
         ]);
     }
 }

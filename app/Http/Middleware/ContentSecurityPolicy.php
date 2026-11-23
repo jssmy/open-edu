@@ -11,7 +11,7 @@ final class ContentSecurityPolicy
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        $frameSources = 'frame-src https://www.youtube-nocookie.com https://player.vimeo.com';
+        $frameSources = 'frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com';
         $existingPolicy = $response->headers->get('Content-Security-Policy');
 
         if ($existingPolicy !== null && trim($existingPolicy) !== '') {

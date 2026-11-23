@@ -89,7 +89,7 @@ test('creates and publishes a course with a unit and lesson', async ({ page }) =
     );
     await expect(page.getByTitle(`Video de presentación: ${courseName}`)).toHaveAttribute(
         'src',
-        'https://www.youtube-nocookie.com/embed/abcdefghijk',
+        'https://www.youtube.com/embed/abcdefghijk',
     );
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 

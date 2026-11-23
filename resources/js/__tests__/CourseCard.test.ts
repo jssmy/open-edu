@@ -10,8 +10,7 @@ describe('CourseCard', () => {
         cover_url: '/courses/7/cover?v=1',
         units_count: 4,
         status: 'published' as const,
-        category_name: 'Digital',
-        category_role_name: 'estudiante',
+        target_role: 'estudiante',
         teachers: [{ id: 1, name: 'Prof. Lucía García Rojas' }],
     };
 
@@ -20,7 +19,7 @@ describe('CourseCard', () => {
         template: '<a :href="href"><slot /></a>',
     };
 
-    it('renders category badge (without role), links cover preview and title to detail, and omits eye icon button', () => {
+    it('renders without category or role badge, links cover preview and title to detail, and omits eye icon button', () => {
         const wrapper = mount(CourseCard, {
             props: { course: baseCourse },
             global: {
@@ -32,7 +31,6 @@ describe('CourseCard', () => {
 
         expect(wrapper.find('img').attributes('src')).toBe('/courses/7/cover?v=1');
         expect(wrapper.find('h2').text()).toBe('Python desde Cero');
-        expect(wrapper.text()).toContain('Digital');
         expect(wrapper.text()).not.toContain('Rol:');
         expect(wrapper.text()).toContain('Curso práctico de programación en Python.');
         expect(wrapper.text()).toContain('Prof. Lucía García Rojas · 4 unidades');

@@ -20,10 +20,7 @@ import type { RichTextDocument } from '@/types/richText';
 interface Course {
     id: number;
     name: string;
-    category_id?: number | null;
-    category_name?: string | null;
-    category_role_name?: string | null;
-    target_audience?: 'student' | 'teacher';
+    target_role?: string | null;
     issues_certificate?: boolean;
     description: RichTextDocument | null;
     objectives: RichTextDocument | null;
@@ -98,11 +95,8 @@ async function deleteCourse() {
                         <Badge :variant="statusVariant(course.status)">{{
                             statusLabel(course.status)
                         }}</Badge>
-                        <Badge v-if="course.category_name" variant="neutral">
-                            {{ course.category_name }}
-                        </Badge>
-                        <Badge v-if="course.category_role_name || course.target_audience" variant="neutral">
-                            Rol: {{ (course.category_role_name ?? (course.target_audience === 'teacher' ? 'docente' : 'estudiante')) === 'docente' ? 'Docente' : 'Estudiante' }}
+                        <Badge v-if="course.target_role" variant="neutral">
+                            Rol: {{ course.target_role === 'docente' ? 'Docente' : course.target_role === 'estudiante' ? 'Estudiante' : course.target_role }}
                         </Badge>
                         <Badge :variant="course.issues_certificate !== false ? 'success' : 'neutral'">
                             {{ course.issues_certificate !== false ? 'Emite certificado' : 'Sin certificado' }}
@@ -179,7 +173,7 @@ async function deleteCourse() {
                     <iframe
                         :src="course.intro_video_embed_url"
                         :title="`Video de presentación: ${course.name}`"
-                        referrerpolicy="no-referrer"
+                        referrerpolicy="strict-origin-when-cross-origin"
                         allow="
                             accelerometer;
                             autoplay;

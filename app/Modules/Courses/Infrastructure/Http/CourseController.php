@@ -12,7 +12,6 @@ use App\Modules\Courses\Domain\CourseStatus;
 use App\Modules\Courses\Domain\IntroductoryVideo;
 use App\Modules\Courses\Infrastructure\Http\Requests\SaveCourseRequest;
 use App\Modules\Courses\Infrastructure\Models\Course;
-use App\Modules\Courses\Infrastructure\Models\CourseCategory;
 use App\Modules\Enrollments\Application\EnrollTeacher;
 use App\Modules\Enrollments\Domain\EnrollmentStatus;
 use App\Modules\Enrollments\Infrastructure\Models\Enrollment;
@@ -41,7 +40,7 @@ class CourseController extends Controller
 
         $term = trim($request->string('q')->toString());
         $status = CourseStatus::tryFrom($request->string('status')->toString());
-        $categoryId = $request->integer('category_id') ?: null;
+        $targetRole = trim($request->string('target_role')->toString());
 
         $enrolledCourseIds = array_fill_keys(
             Enrollment::query()
@@ -56,7 +55,6 @@ class CourseController extends Controller
         $paginator = Course::query()
             ->with([
                 'teachers:id,name',
-                'category:id,name,slug,role_name',
                 'units.lessons' => fn ($query) => $query->where('is_archived', false)->select(['id', 'unit_id']),
             ])
             ->withCount('units')
@@ -72,7 +70,7 @@ class CourseController extends Controller
                     ->orWhereHas('teachers', fn ($teachers) => $teachers->where('name', 'like', $like)));
             })
             ->when($canManageCourses && $status !== null, fn ($query) => $query->where('status', $status->value))
-            ->when($categoryId !== null, fn ($query) => $query->where('category_id', $categoryId))
+            ->when($canManageCourses && $targetRole !== '', fn ($query) => $query->where('target_role', $targetRole))
             ->orderBy('name')
             ->orderBy('id')
             ->paginate(10, ['*'], 'page', max(1, $request->integer('page', 1)));
@@ -100,7 +98,7 @@ class CourseController extends Controller
         $courses = [
             'data' => $paginator->getCollection()->map(function (Course $course) use ($isRoleCatalogView, $enrolledCourseIds, $completedLessonIds): array {
                 $isEnrolled = isset($enrolledCourseIds[$course->id]);
-                $roleName = $course->category?->role_name ?? ($course->target_audience === 'teacher' ? 'docente' : 'estudiante');
+                $roleName = $course->effectiveRoleName();
 
                 $progress = null;
                 if ($isEnrolled) {
@@ -126,9 +124,7 @@ class CourseController extends Controller
                     'cover_url' => $course->coverUrl(),
                     'units_count' => $course->units_count,
                     'status' => $course->status,
-                    'category_id' => $course->category_id,
-                    'category_name' => $course->category?->name,
-                    'category_role_name' => $roleName,
+                    'target_role' => $roleName,
                     'issues_certificate' => (bool) ($course->issues_certificate ?? true),
                     'is_enrolled' => $isEnrolled,
                     'can_self_enroll' => $isRoleCatalogView && ! $isEnrolled,
@@ -151,12 +147,11 @@ class CourseController extends Controller
 
         return Inertia::render('Courses/Index', [
             'courses' => $courses,
-            'categories' => $this->activeCategories($isRoleCatalogView ? $userRoles : null),
             'roles' => $canManageCourses ? $this->availableRoles() : [],
             'filters' => [
                 'q' => $term,
                 'status' => $status?->value ?? '',
-                'category_id' => $categoryId ? (string) $categoryId : '',
+                'target_role' => $targetRole,
             ],
             'canManageCourses' => $canManageCourses,
             'isRoleCatalogView' => $isRoleCatalogView,
@@ -168,7 +163,14 @@ class CourseController extends Controller
         Course $course,
         EnrollTeacher $enrollTeacher,
     ): RedirectResponse {
-        $enrollTeacher($request->user()->id, $course->id, $request->user()->id);
+        $user = $request->user();
+        $roleName = $course->effectiveRoleName();
+
+        if ($roleName === 'estudiante' || ! $user->hasRole($roleName)) {
+            abort(403, 'No tienes permisos para inscribirte directamente en este curso.');
+        }
+
+        $enrollTeacher($user->id, $course->id, $user->id);
 
         return to_route('study.courses.show', $course)->with('success', 'Te has inscrito exitosamente en el curso.');
     }
@@ -179,7 +181,6 @@ class CourseController extends Controller
 
         return Inertia::render('Courses/Edit', [
             'course' => null,
-            'categories' => $this->activeCategories(),
             'roles' => $this->availableRoles(),
         ]);
     }
@@ -192,7 +193,7 @@ class CourseController extends Controller
             'course' => [
                 'id' => $course->id,
                 'name' => $course->name,
-                'category_id' => $course->category_id,
+                'target_role' => $course->effectiveRoleName(),
                 'issues_certificate' => (bool) ($course->issues_certificate ?? true),
                 'description' => $course->description,
                 'objectives' => $course->objectives,
@@ -201,7 +202,6 @@ class CourseController extends Controller
                 'has_custom_cover' => $course->cover_path !== null,
                 'lock_version' => $course->lock_version,
             ],
-            'categories' => $this->activeCategories(),
             'roles' => $this->availableRoles(),
         ]);
     }
@@ -211,7 +211,6 @@ class CourseController extends Controller
         Gate::authorize('view', $course);
 
         $course->load([
-            'category:id,name,slug,role_name',
             'teachers:id,name',
             'units.lessons',
             'assessments:id,course_id,title,is_published',
@@ -221,9 +220,7 @@ class CourseController extends Controller
             'course' => [
                 'id' => $course->id,
                 'name' => $course->name,
-                'category_id' => $course->category_id,
-                'category_name' => $course->category?->name,
-                'category_role_name' => $course->category?->role_name ?? ($course->target_audience === 'teacher' ? 'docente' : 'estudiante'),
+                'target_role' => $course->effectiveRoleName(),
                 'issues_certificate' => (bool) ($course->issues_certificate ?? true),
                 'description' => $course->description,
                 'objectives' => $course->objectives,
@@ -303,8 +300,8 @@ class CourseController extends Controller
     }
 
     /**
-     * @param  array{name: string, category_id?: int|null, target_audience?: string, issues_certificate?: bool, description?: array|null, objectives?: array|null, intro_video_url?: string|null}  $attributes
-     * @return array{name: string, category_id?: int|null, target_audience?: string, issues_certificate?: bool, description: array|null, objectives: array|null, intro_video_provider: string|null, intro_video_id: string|null}
+     * @param  array{name: string, target_role?: string, issues_certificate?: bool, description?: array|null, objectives?: array|null, intro_video_url?: string|null}  $attributes
+     * @return array{name: string, target_role?: string, issues_certificate?: bool, description: array|null, objectives: array|null, intro_video_provider: string|null, intro_video_id: string|null}
      */
     private function normalizeCourseAttributes(array $attributes): array
     {
@@ -316,26 +313,6 @@ class CourseController extends Controller
             'intro_video_provider' => $video?->provider,
             'intro_video_id' => $video?->id,
         ];
-    }
-
-    /**
-     * @param  list<string>|null  $filterRoles
-     * @return list<array{id: int, name: string, slug: string, role_name: string}>
-     */
-    private function activeCategories(?array $filterRoles = null): array
-    {
-        return CourseCategory::query()
-            ->where('is_active', true)
-            ->when($filterRoles !== null, fn ($query) => $query->whereIn('role_name', $filterRoles))
-            ->orderBy('name')
-            ->get(['id', 'name', 'slug', 'role_name'])
-            ->map(fn (CourseCategory $cat): array => [
-                'id' => $cat->id,
-                'name' => $cat->name,
-                'slug' => $cat->slug,
-                'role_name' => $cat->role_name,
-            ])
-            ->all();
     }
 
     /** @return list<array{value: string, label: string}> */

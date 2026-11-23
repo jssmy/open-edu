@@ -9,6 +9,10 @@ use App\Modules\Students\Domain\StudentRepository;
 use App\Modules\Students\Infrastructure\EloquentStudentRepository;
 use App\Modules\Students\Infrastructure\Models\Student;
 use App\Modules\Students\Infrastructure\Policies\StudentPolicy;
+use App\Modules\Volunteering\Domain\ConstancyPdfGenerator;
+use App\Modules\Volunteering\Domain\VolunteeringRepository;
+use App\Modules\Volunteering\Infrastructure\EloquentVolunteeringRepository;
+use App\Modules\Volunteering\Infrastructure\VolunteerConstancyPdfGenerator;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Audit\Auditor;
 use Illuminate\Support\Facades\Gate;
@@ -25,6 +29,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(Auditor::class, AuditLogger::class);
         $this->app->bind(StudentRepository::class, EloquentStudentRepository::class);
         $this->app->bind(EnrollmentRepository::class, EloquentEnrollmentRepository::class);
+        $this->app->bind(VolunteeringRepository::class, EloquentVolunteeringRepository::class);
+        $this->app->bind(ConstancyPdfGenerator::class, VolunteerConstancyPdfGenerator::class);
     }
 
     /**

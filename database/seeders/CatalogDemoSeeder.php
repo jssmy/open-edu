@@ -98,7 +98,7 @@ class CatalogDemoSeeder extends Seeder
                     'description' => $definition['description'],
                     'objectives' => $definition['objectives'],
                     'intro_video_provider' => 'youtube',
-                    'intro_video_id' => $definition['video'],
+                    'intro_video_id' => '2B9QTg_-nyc',
                 ]);
 
             $course->teachers()->syncWithoutDetaching([
@@ -241,7 +241,7 @@ class CatalogDemoSeeder extends Seeder
 
         return [
             ['title' => "Lectura: {$title}", 'type' => 'text', 'content' => RichTextDocumentValidator::isValid($document) ? $document : RichTextDocumentValidator::fromPlainText($unit['summary'])],
-            ['title' => "Video: {$title}", 'type' => 'video', 'content' => 'https://www.youtube.com/watch?v='.$unit['video']],
+            ['title' => "Video: {$title}", 'type' => 'video', 'content' => 'https://www.youtube.com/watch?v=2B9QTg_-nyc'],
             ['title' => "Infografía: {$title}", 'type' => 'image', 'content' => sprintf('https://picsum.photos/seed/%s-%d/1200/675', $slug, $unitIndex + 1)],
             ['title' => "Recurso externo: {$unit['link']['title']}", 'type' => 'link', 'content' => $unit['link']['url']],
         ];

@@ -5,6 +5,6 @@ it('allows embedded videos only from the approved providers', function () {
         ->assertOk()
         ->assertHeader(
             'Content-Security-Policy',
-            'frame-src https://www.youtube-nocookie.com https://player.vimeo.com',
+            'frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com',
         );
 });

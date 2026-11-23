@@ -2,16 +2,13 @@
 
 namespace App\Modules\Courses\Infrastructure\Http\Requests;
 
-use App\Modules\Courses\Domain\CourseTargetAudience;
 use App\Modules\Courses\Domain\IntroductoryVideo;
 use App\Modules\Courses\Infrastructure\Models\Course;
-use App\Modules\Courses\Infrastructure\Models\CourseCategory;
 use App\Modules\Enrollments\Domain\EnrollmentStatus;
 use App\Shared\RichText\RichTextDocumentRule;
 use App\Shared\RichText\RichTextDocumentValidator;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class SaveCourseRequest extends FormRequest
@@ -37,8 +34,8 @@ class SaveCourseRequest extends FormRequest
             }
         }
 
-        if ($this->has('category_id') && $this->input('category_id') === '') {
-            $legacyTextFields['category_id'] = null;
+        if (! $this->filled('target_role')) {
+            $legacyTextFields['target_role'] = 'estudiante';
         }
 
         if ($this->has('issues_certificate')) {
@@ -71,8 +68,7 @@ class SaveCourseRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'category_id' => ['nullable', 'integer', 'exists:course_categories,id'],
-            'target_audience' => ['sometimes', 'required', 'string', Rule::enum(CourseTargetAudience::class)],
+            'target_role' => ['required', 'string', 'exists:roles,name'],
             'issues_certificate' => ['sometimes', 'boolean'],
             'lock_version' => $this->route('course') instanceof Course
                 ? ['required', 'integer', 'min:1']
@@ -107,18 +103,15 @@ class SaveCourseRequest extends FormRequest
                 }
 
                 $course = $this->route('course');
-                if ($course instanceof Course && $this->has('category_id')) {
-                    $nextCategoryId = $this->input('category_id');
-                    $nextRole = $nextCategoryId
-                        ? (CourseCategory::query()->whereKey($nextCategoryId)->value('role_name') ?? 'estudiante')
-                        : 'estudiante';
+                if ($course instanceof Course && $this->has('target_role')) {
+                    $nextRole = (string) $this->input('target_role');
                     $currentRole = $course->effectiveRoleName();
 
                     if ($nextRole !== $currentRole
                         && $course->enrollments()->where('status', EnrollmentStatus::Active->value)->exists()) {
                         $validator->errors()->add(
-                            'category_id',
-                            'No se puede cambiar la categoría a un rol distinto en un curso que ya tiene matrículas activas.',
+                            'target_role',
+                            'No se puede cambiar el rol destinatario en un curso que ya tiene inscripciones activas.',
                         );
                     }
                 }

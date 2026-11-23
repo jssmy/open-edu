@@ -270,7 +270,6 @@ class SchedulingController extends Controller
     private function serializeOffering(CourseOffering $offering): array
     {
         $enrolledCount = (int) ($offering->enrolled_count ?? 0);
-        $maxStudents = (int) $offering->max_students;
 
         return [
             'id' => $offering->id,
@@ -279,9 +278,7 @@ class SchedulingController extends Controller
             'group_code' => $offering->group_code,
             'starts_on' => $offering->starts_on?->toDateString(),
             'ends_on' => $offering->ends_on?->toDateString(),
-            'max_students' => $maxStudents,
             'enrolled_count' => $enrolledCount,
-            'available_spots' => max(0, $maxStudents - $enrolledCount),
             'modality' => $offering->modality,
             'status' => $offering->effectiveStatus(),
             'raw_status' => $offering->status,
