@@ -38,7 +38,7 @@ class Course extends Model
     protected $attributes = [
         'status' => 'draft',
         'target_role' => 'estudiante',
-        'issues_certificate' => true,
+        'issues_certificate' => false,
     ];
 
     protected static function newFactory(): Factory

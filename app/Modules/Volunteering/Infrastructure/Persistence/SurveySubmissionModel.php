@@ -16,6 +16,7 @@ class SurveySubmissionModel extends Model
     protected $fillable = [
         'teacher_id',
         'course_offering_id',
+        'survey_version',
         'submitted_at',
     ];
 

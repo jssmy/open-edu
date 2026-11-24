@@ -235,6 +235,105 @@ const form = useForm({
 
 const isSaving = computed(() => form.processing);
 
+const computedStartsOn = computed(() => {
+    const dates = form.sessions
+        .filter((s) => s.status !== 'cancelled' && s.session_date)
+        .map((s) => s.session_date)
+        .sort();
+    return dates[0] ?? '';
+});
+
+const computedEndsOn = computed(() => {
+    const dates = form.sessions
+        .filter((s) => s.status !== 'cancelled' && s.session_date)
+        .map((s) => s.session_date)
+        .sort();
+    return dates[dates.length - 1] ?? '';
+});
+
+const computedTotalHours = computed(() => {
+    let totalMinutes = 0;
+    for (const s of form.sessions) {
+        if (s.status === 'cancelled' || !s.starts_at || !s.ends_at) {
+            continue;
+        }
+        const [sh, sm] = s.starts_at.split(':').map(Number);
+        const [eh, em] = s.ends_at.split(':').map(Number);
+        const diff = eh * 60 + em - (sh * 60 + sm);
+        if (diff > 0) {
+            totalMinutes += diff;
+        }
+    }
+    const hours = Math.round((totalMinutes / 60) * 100) / 100;
+    return hours;
+});
+
+const rangeStart = ref(todayIso);
+const rangeEnd = ref(todayIso);
+const rangeStartsAt = ref('08:00');
+const rangeEndsAt = ref('10:00');
+const rangeError = ref('');
+
+function formatWeekday(dateStr: string): string {
+    if (!dateStr) {
+        return '';
+    }
+    const parsed = new Date(`${dateStr}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) {
+        return '';
+    }
+    const label = new Intl.DateTimeFormat('es-PE', { weekday: 'long' }).format(parsed);
+    return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function generateSessionsFromRange(): void {
+    rangeError.value = '';
+    if (!rangeStart.value || !rangeEnd.value) {
+        rangeError.value = 'Selecciona la fecha desde y hasta del rango.';
+        return;
+    }
+    if (rangeEnd.value < rangeStart.value) {
+        rangeError.value = 'La fecha fin del rango debe ser mayor o igual a la fecha inicio.';
+        return;
+    }
+    if (!rangeStartsAt.value || !rangeEndsAt.value || rangeEndsAt.value <= rangeStartsAt.value) {
+        rangeError.value = 'La hora de fin debe ser posterior a la hora de inicio.';
+        return;
+    }
+
+    const start = new Date(`${rangeStart.value}T00:00:00`);
+    const end = new Date(`${rangeEnd.value}T00:00:00`);
+    const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    if (diffDays > 90) {
+        rangeError.value = 'El rango no puede superar los 90 días por generación.';
+        return;
+    }
+
+    const defaultClassroom = props.classrooms[0] ? String(props.classrooms[0].id) : '';
+    const generated: SessionItem[] = [];
+
+    for (let i = 0; i < diffDays; i++) {
+        const current = new Date(start.getTime());
+        current.setDate(start.getDate() + i);
+        const yyyy = current.getFullYear();
+        const mm = String(current.getMonth() + 1).padStart(2, '0');
+        const dd = String(current.getDate()).padStart(2, '0');
+        const isoDate = `${yyyy}-${mm}-${dd}`;
+
+        generated.push({
+            title: `Sesión ${i + 1}`,
+            session_date: isoDate,
+            starts_at: rangeStartsAt.value,
+            ends_at: rangeEndsAt.value,
+            classroom_id: form.modality === 'virtual' ? '' : defaultClassroom,
+            meeting_url: '',
+            status: 'scheduled',
+        });
+    }
+
+    form.sessions = generated;
+}
+
 function openCreate(initialBlock?: CalendarSelection): void {
     editingId.value = null;
     form.clearErrors();
@@ -317,8 +416,8 @@ function saveSchedule(): void {
     const payload = {
         course_id: Number(form.course_id),
         group_code: editingId.value ? form.group_code : '',
-        starts_on: form.starts_on,
-        ends_on: form.ends_on,
+        starts_on: computedStartsOn.value || form.starts_on || todayIso,
+        ends_on: computedEndsOn.value || form.ends_on || todayIso,
         modality: form.modality,
         status: form.status,
         teacher_id: teacherId,
@@ -596,13 +695,25 @@ async function confirmDelete(row: OfferingRow): Promise<void> {
                     </FormField>
                 </div>
 
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <FormField id="schedule-starts-on" label="Fecha de inicio" :error="form.errors.starts_on">
-                        <Input id="schedule-starts-on" v-model="form.starts_on" type="date" />
-                    </FormField>
-                    <FormField id="schedule-ends-on" label="Fecha de fin" :error="form.errors.ends_on">
-                        <Input id="schedule-ends-on" v-model="form.ends_on" type="date" />
-                    </FormField>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                        <span class="mb-1 block text-sm font-medium text-text">Fecha de inicio (calculada)</span>
+                        <div class="rounded-control border border-border bg-surface/60 px-3 py-2 text-sm text-text-muted">
+                            {{ computedStartsOn || 'Sin sesiones' }}
+                        </div>
+                    </div>
+                    <div>
+                        <span class="mb-1 block text-sm font-medium text-text">Fecha de fin (calculada)</span>
+                        <div class="rounded-control border border-border bg-surface/60 px-3 py-2 text-sm text-text-muted">
+                            {{ computedEndsOn || 'Sin sesiones' }}
+                        </div>
+                    </div>
+                    <div>
+                        <span class="mb-1 block text-sm font-medium text-text">Total de horas</span>
+                        <div class="rounded-control border border-border bg-surface/60 px-3 py-2 text-sm font-semibold text-primary">
+                            {{ computedTotalHours }} h
+                        </div>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -632,11 +743,37 @@ async function confirmDelete(row: OfferingRow): Promise<void> {
                 </FormField>
 
                 <div class="space-y-3">
-                    <div class="flex items-center justify-between">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <p class="text-sm font-medium text-text">Sesiones individuales programadas</p>
                         <Button type="button" variant="secondary" @click="addSession">
                             Añadir sesión
                         </Button>
+                    </div>
+
+                    <div class="rounded-card border border-border bg-surface/60 p-3 space-y-2">
+                        <p class="text-xs font-semibold text-text">Generar sesiones por rango de fechas</p>
+                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+                            <div>
+                                <label for="range-start" class="mb-1 block text-xs text-text-muted">Desde</label>
+                                <Input id="range-start" v-model="rangeStart" type="date" />
+                            </div>
+                            <div>
+                                <label for="range-end" class="mb-1 block text-xs text-text-muted">Hasta</label>
+                                <Input id="range-end" v-model="rangeEnd" type="date" />
+                            </div>
+                            <div>
+                                <label for="range-start-time" class="mb-1 block text-xs text-text-muted">Hora inicio</label>
+                                <Input id="range-start-time" v-model="rangeStartsAt" type="time" />
+                            </div>
+                            <div>
+                                <label for="range-end-time" class="mb-1 block text-xs text-text-muted">Hora fin</label>
+                                <Input id="range-end-time" v-model="rangeEndsAt" type="time" />
+                            </div>
+                            <Button type="button" variant="secondary" @click="generateSessionsFromRange">
+                                Generar días
+                            </Button>
+                        </div>
+                        <p v-if="rangeError" class="text-xs text-danger">{{ rangeError }}</p>
                     </div>
                     <p v-if="(form.errors as Record<string, string>).sessions" class="text-xs text-danger">
                         {{ (form.errors as Record<string, string>).sessions }}
@@ -651,9 +788,14 @@ async function confirmDelete(row: OfferingRow): Promise<void> {
                     >
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
                             <div>
-                                <label :for="`session-date-${index}`" class="mb-1 block text-xs font-medium text-text-muted">
-                                    Fecha
-                                </label>
+                                <div class="mb-1 flex items-center justify-between gap-2">
+                                    <label :for="`session-date-${index}`" class="block text-xs font-medium text-text-muted">
+                                        Fecha
+                                    </label>
+                                    <Badge v-if="session.session_date" variant="info">
+                                        {{ formatWeekday(session.session_date) }}
+                                    </Badge>
+                                </div>
                                 <Input :id="`session-date-${index}`" v-model="session.session_date" type="date" />
                             </div>
                             <div>

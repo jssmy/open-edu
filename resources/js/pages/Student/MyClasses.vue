@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import CourseCard, { type CourseCardItem } from '@/components/courses/CourseCard.vue';
-import Alert from '@/design-system/Alert.vue';
 import Badge from '@/design-system/Badge.vue';
 import Button from '@/design-system/Button.vue';
 import EmptyState from '@/design-system/EmptyState.vue';
+import Pagination from '@/design-system/Pagination.vue';
 import ScheduleCalendar from '@/design-system/ScheduleCalendar.vue';
 import Select from '@/design-system/Select.vue';
 import ProgressBar from '@/components/progress/ProgressBar.vue';
-import { requestAlertDialog } from '@/composables/useAlertDialog';
+import { notifyError, notifySuccess, requestAlertDialog } from '@/composables/useAlertDialog';
 import type { CalendarScheduleBlock } from '@/composables/useScheduleCalendar';
 
 export interface StudentClassItem {
@@ -82,14 +82,8 @@ const props = withDefaults(
     },
 );
 
-const page = usePage();
 const selectedStatus = ref<string>(props.filters.status || 'in_progress');
 const busyOfferingId = ref<number | null>(null);
-
-const enrollmentError = computed(() => {
-    const errors = (page.props.errors ?? {}) as Record<string, string | undefined>;
-    return errors.course_offering_id ?? errors.course ?? '';
-});
 
 const statusOptions = [
     { value: 'in_progress', label: 'En curso' },
@@ -110,6 +104,26 @@ const filteredClasses = computed(() => {
     }
 
     return props.classes.filter((item) => item.status === selectedStatus.value);
+});
+
+const CARDS_PER_PAGE = 10;
+const classesPage = ref(1);
+const availablePage = ref(1);
+
+watch(selectedStatus, () => {
+    classesPage.value = 1;
+});
+
+const classesLastPage = computed(() => Math.max(1, Math.ceil(filteredClasses.value.length / CARDS_PER_PAGE)));
+const paginatedClasses = computed(() => {
+    const start = (classesPage.value - 1) * CARDS_PER_PAGE;
+    return filteredClasses.value.slice(start, start + CARDS_PER_PAGE);
+});
+
+const availableLastPage = computed(() => Math.max(1, Math.ceil(props.availableCourses.length / CARDS_PER_PAGE)));
+const paginatedAvailableCourses = computed(() => {
+    const start = (availablePage.value - 1) * CARDS_PER_PAGE;
+    return props.availableCourses.slice(start, start + CARDS_PER_PAGE);
 });
 
 const calendarBlocks = computed<CalendarScheduleBlock[]>(() =>
@@ -147,6 +161,20 @@ function enrollInOffering(offeringId: number): void {
         {},
         {
             preserveScroll: true,
+            onSuccess: () => {
+                void notifySuccess(
+                    'Te has inscrito en el curso y actualizado tu horario.',
+                    'Inscripción exitosa',
+                );
+            },
+            onError: (errors) => {
+                const message =
+                    errors.course_offering_id ??
+                    errors.course ??
+                    errors.general ??
+                    'No se pudo completar la inscripción. Inténtalo nuevamente.';
+                void notifyError(message, 'Inscripción fallida');
+            },
             onFinish: () => {
                 busyOfferingId.value = null;
             },
@@ -199,10 +227,6 @@ async function unenrollFromOffering(item: StudentClassItem): Promise<void> {
                 </div>
             </header>
 
-            <Alert v-if="enrollmentError" variant="danger" data-testid="self-enroll-error">
-                {{ enrollmentError }}
-            </Alert>
-
             <section class="space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-4">
                     <div class="flex w-full flex-col gap-1 sm:w-64">
@@ -228,7 +252,7 @@ async function unenrollFromOffering(item: StudentClassItem): Promise<void> {
                     />
                 </div>
                 <ul v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    <li v-for="item in filteredClasses" :key="item.id" class="flex flex-col">
+                    <li v-for="item in paginatedClasses" :key="item.id" class="flex flex-col">
                         <CourseCard :course="toCourseCardItem(item)">
                             <template #badges>
                                 <Badge variant="neutral">
@@ -301,6 +325,16 @@ async function unenrollFromOffering(item: StudentClassItem): Promise<void> {
                         </CourseCard>
                     </li>
                 </ul>
+
+                <Pagination
+                    v-if="filteredClasses.length > CARDS_PER_PAGE"
+                    :page="classesPage"
+                    :last-page="classesLastPage"
+                    :total="filteredClasses.length"
+                    :from="(classesPage - 1) * CARDS_PER_PAGE + 1"
+                    :to="Math.min(classesPage * CARDS_PER_PAGE, filteredClasses.length)"
+                    @change="(p: number) => (classesPage = p)"
+                />
             </section>
 
             <section class="space-y-3">
@@ -325,7 +359,7 @@ async function unenrollFromOffering(item: StudentClassItem): Promise<void> {
 
                 <div v-else class="grid gap-4 lg:grid-cols-2">
                     <article
-                        v-for="course in availableCourses"
+                        v-for="course in paginatedAvailableCourses"
                         :key="course.id"
                         class="flex flex-col gap-4 rounded-card border border-border bg-panel p-5 shadow-card"
                         :data-testid="`available-course-${course.id}`"
@@ -383,6 +417,16 @@ async function unenrollFromOffering(item: StudentClassItem): Promise<void> {
                         </ul>
                     </article>
                 </div>
+
+                <Pagination
+                    v-if="availableCourses.length > CARDS_PER_PAGE"
+                    :page="availablePage"
+                    :last-page="availableLastPage"
+                    :total="availableCourses.length"
+                    :from="(availablePage - 1) * CARDS_PER_PAGE + 1"
+                    :to="Math.min(availablePage * CARDS_PER_PAGE, availableCourses.length)"
+                    @change="(p: number) => (availablePage = p)"
+                />
             </section>
         </div>
     </AppLayout>

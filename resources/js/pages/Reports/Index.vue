@@ -7,6 +7,7 @@ import Button from '@/design-system/Button.vue';
 import Card from '@/design-system/Card.vue';
 import EmptyState from '@/design-system/EmptyState.vue';
 import FormField from '@/design-system/FormField.vue';
+import Pagination from '@/design-system/Pagination.vue';
 import Select from '@/design-system/Select.vue';
 
 type ReportType = 'enrollments' | 'progress' | 'results';
@@ -35,6 +36,13 @@ interface ReportRow {
 const props = defineProps<{
     report: ReportType;
     rows: ReportRow[];
+    meta?: {
+        page: number;
+        last_page: number;
+        total: number;
+        from: number;
+        to: number;
+    };
     filters: {
         course_id?: number;
         student_id?: number;
@@ -105,6 +113,14 @@ function applyFilters() {
         preserveState: true,
         replace: true,
     });
+}
+
+function goToPage(page: number) {
+    router.get(
+        `/reports/${props.report}`,
+        { ...filterParams(), page: String(page) },
+        { preserveState: true, preserveScroll: true },
+    );
 }
 
 const csvHref = computed(() => {
@@ -238,6 +254,16 @@ function dateLabel(value: string | undefined): string {
                     </tbody>
                 </table>
             </Card>
+
+            <Pagination
+                v-if="meta"
+                :page="meta.page"
+                :last-page="meta.last_page"
+                :total="meta.total"
+                :from="meta.from"
+                :to="meta.to"
+                @change="goToPage"
+            />
         </main>
     </AppLayout>
 </template>

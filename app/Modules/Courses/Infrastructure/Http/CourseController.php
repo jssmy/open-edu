@@ -3,6 +3,7 @@
 namespace App\Modules\Courses\Infrastructure\Http;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Courses\Application\CopyCourse;
 use App\Modules\Courses\Application\CreateCourse;
 use App\Modules\Courses\Application\DeleteCourse;
 use App\Modules\Courses\Application\SetCourseCover;
@@ -10,6 +11,7 @@ use App\Modules\Courses\Application\SetCourseStatus;
 use App\Modules\Courses\Application\UpdateCourse;
 use App\Modules\Courses\Domain\CourseStatus;
 use App\Modules\Courses\Domain\IntroductoryVideo;
+use App\Modules\Courses\Infrastructure\Http\Requests\CopyCourseRequest;
 use App\Modules\Courses\Infrastructure\Http\Requests\SaveCourseRequest;
 use App\Modules\Courses\Infrastructure\Models\Course;
 use App\Modules\Enrollments\Application\EnrollTeacher;
@@ -125,7 +127,7 @@ class CourseController extends Controller
                     'units_count' => $course->units_count,
                     'status' => $course->status,
                     'target_role' => $roleName,
-                    'issues_certificate' => (bool) ($course->issues_certificate ?? true),
+                    'issues_certificate' => (bool) ($course->issues_certificate ?? false),
                     'is_enrolled' => $isEnrolled,
                     'can_self_enroll' => $isRoleCatalogView && ! $isEnrolled,
                     'study_url' => $isEnrolled ? "/my/courses/{$course->id}" : null,
@@ -194,7 +196,7 @@ class CourseController extends Controller
                 'id' => $course->id,
                 'name' => $course->name,
                 'target_role' => $course->effectiveRoleName(),
-                'issues_certificate' => (bool) ($course->issues_certificate ?? true),
+                'issues_certificate' => (bool) ($course->issues_certificate ?? false),
                 'description' => $course->description,
                 'objectives' => $course->objectives,
                 'intro_video_url' => $course->introVideoUrl(),
@@ -221,7 +223,7 @@ class CourseController extends Controller
                 'id' => $course->id,
                 'name' => $course->name,
                 'target_role' => $course->effectiveRoleName(),
-                'issues_certificate' => (bool) ($course->issues_certificate ?? true),
+                'issues_certificate' => (bool) ($course->issues_certificate ?? false),
                 'description' => $course->description,
                 'objectives' => $course->objectives,
                 'intro_video_url' => $course->introVideoUrl(),
@@ -297,6 +299,13 @@ class CourseController extends Controller
         $setStatus($course->id, CourseStatus::from($data['status']));
 
         return to_route('courses.show', $course)->with('success', 'Estado del curso actualizado.');
+    }
+
+    public function copy(CopyCourseRequest $request, Course $course, CopyCourse $copyCourse): RedirectResponse
+    {
+        $newCourseId = $copyCourse($course->id, (string) $request->validated('name'));
+
+        return to_route('courses.show', $newCourseId)->with('success', 'Copia del curso creada en borrador.');
     }
 
     /**

@@ -102,7 +102,7 @@ function formatDate(iso: string | null): string {
             <div>
                 <h1 class="text-2xl font-bold tracking-tight">Solicitudes de Constancia de Voluntariado</h1>
                 <p class="mt-1 text-sm text-text-muted">
-                    Revisa las encuestas respondidas por los docentes al culminar un curso programado y aprueba o
+                    Revisa las solicitudes de constancia enviadas por los docentes al culminar un taller y aprueba o
                     rechaza la emisión de su constancia de voluntariado.
                 </p>
             </div>
@@ -154,7 +154,7 @@ function formatDate(iso: string | null): string {
                     <div class="flex items-center gap-1.5">
                         <IconButton
                             icon="view"
-                            label="Revisar solicitud y encuesta"
+                            label="Revisar solicitud"
                             variant="primary"
                             :href="`/admin/volunteering/requests/${row.id}`"
                         />

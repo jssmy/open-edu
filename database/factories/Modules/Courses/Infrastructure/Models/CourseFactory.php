@@ -37,7 +37,7 @@ class CourseFactory extends Factory
             ],
             'status' => 'draft',
             'target_role' => 'estudiante',
-            'issues_certificate' => true,
+            'issues_certificate' => false,
         ];
     }
 

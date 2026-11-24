@@ -215,3 +215,32 @@ it('forbids non-student users from student self-enrollment endpoints', function 
         ->post("/my/classes/{$offering->id}/enroll")
         ->assertForbidden();
 });
+
+it('rejects self-enrollment when offering is not enrollable or course is unpublished', function (): void {
+    $studentUser = User::factory()->create(['is_active' => true]);
+    $studentUser->assignRole('estudiante');
+    Student::factory()->create(['user_id' => $studentUser->id, 'is_active' => true]);
+
+    $publishedCourse = Course::factory()->published()->create(['target_role' => 'estudiante']);
+    $draftOffering = CourseOffering::factory()->create([
+        'course_id' => $publishedCourse->id,
+        'status' => 'draft',
+    ]);
+
+    $this->actingAs($studentUser)
+        ->post("/my/classes/{$draftOffering->id}/enroll")
+        ->assertSessionHasErrors('course_offering_id');
+
+    $draftCourse = Course::factory()->create([
+        'status' => 'draft',
+        'target_role' => 'estudiante',
+    ]);
+    $offeringOfDraftCourse = CourseOffering::factory()->create([
+        'course_id' => $draftCourse->id,
+        'status' => 'published',
+    ]);
+
+    $this->actingAs($studentUser)
+        ->post("/my/classes/{$offeringOfDraftCourse->id}/enroll")
+        ->assertSessionHasErrors('course');
+});

@@ -10,6 +10,7 @@ use App\Modules\Reports\Application\ReportType;
 use App\Modules\Reports\Infrastructure\CsvExporter;
 use App\Modules\Students\Infrastructure\Models\Student;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -33,8 +34,26 @@ class ReportController extends Controller
             ->firstOrFail();
         Gate::authorize('viewMyProgress', $student);
 
+        $allCourses = $reports->myProgress($student->id);
+        $perPage = 10;
+        $page = max(1, (int) $request->integer('page', 1));
+        $paginator = new LengthAwarePaginator(
+            array_slice($allCourses, ($page - 1) * $perPage, $perPage),
+            count($allCourses),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
         return Inertia::render('Progress/MyProgress', [
-            'courses' => $reports->myProgress($student->id),
+            'courses' => array_values($paginator->items()),
+            'meta' => [
+                'page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'total' => $paginator->total(),
+                'from' => (int) $paginator->firstItem(),
+                'to' => (int) $paginator->lastItem(),
+            ],
         ]);
     }
 
@@ -136,9 +155,26 @@ class ReportController extends Controller
             ])
             ->all();
 
+        $allRows = $reports->rows($report, $filters, $teacherId);
+        $perPage = 10;
+        $page = max(1, (int) $request->integer('page', 1));
+        $total = count($allRows);
+        $pagedRows = array_slice($allRows, ($page - 1) * $perPage, $perPage);
+        $paginator = new LengthAwarePaginator($pagedRows, $total, $perPage, $page, [
+            'path' => $request->url(),
+            'query' => $request->query(),
+        ]);
+
         return Inertia::render('Reports/Index', [
             'report' => $report->value,
-            'rows' => $reports->rows($report, $filters, $teacherId),
+            'rows' => array_values($paginator->items()),
+            'meta' => [
+                'page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'total' => $paginator->total(),
+                'from' => (int) $paginator->firstItem(),
+                'to' => (int) $paginator->lastItem(),
+            ],
             'filters' => $filters,
             'courses' => $courses,
             'students' => $students,

@@ -16,6 +16,7 @@ class VolunteerConstancyModel extends Model
         'teacher_id',
         'course_offering_id',
         'code',
+        'total_hours',
         'file_url',
         'issued_at',
     ];
@@ -23,6 +24,7 @@ class VolunteerConstancyModel extends Model
     protected function casts(): array
     {
         return [
+            'total_hours' => 'float',
             'issued_at' => 'datetime',
         ];
     }

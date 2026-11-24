@@ -18,6 +18,7 @@ use App\Modules\Enrollments\Infrastructure\Models\Enrollment;
 use App\Modules\Students\Infrastructure\Models\Student;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -223,10 +224,28 @@ class AssessmentController extends Controller
         Gate::authorize('study');
         $student = Student::query()->where('user_id', $request->user()->id)->firstOrFail();
 
+        $allResults = $getResults->forStudent($student->id);
+        $perPage = 10;
+        $page = max(1, (int) $request->integer('page', 1));
+        $paginator = new LengthAwarePaginator(
+            array_slice($allResults, ($page - 1) * $perPage, $perPage),
+            count($allResults),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
         return Inertia::render('Assessments/Results', [
             'assessment' => null,
             'result' => null,
-            'results' => $getResults->forStudent($student->id),
+            'results' => array_values($paginator->items()),
+            'meta' => [
+                'page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'total' => $paginator->total(),
+                'from' => (int) $paginator->firstItem(),
+                'to' => (int) $paginator->lastItem(),
+            ],
             'canManage' => false,
             'isStudent' => true,
             'backCourseUrl' => null,

@@ -2,13 +2,13 @@
 import { computed, ref, watch } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
-import Alert from '@/design-system/Alert.vue';
 import Button from '@/design-system/Button.vue';
 import FormField from '@/design-system/FormField.vue';
 import FileInput from '@/design-system/FileInput.vue';
 import Input from '@/design-system/Input.vue';
 import Select from '@/design-system/Select.vue';
 import RichTextEditor from '@/components/editor/RichTextEditor.vue';
+import { notifyError } from '@/composables/useAlertDialog';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { emptyRichTextDocument, type RichTextDocument } from '@/types/richText';
 
@@ -36,7 +36,6 @@ const form = useForm({
     file: null as globalThis.File | null,
     lock_version: props.lesson?.lock_version ?? null,
 });
-const requestError = ref('');
 const isSubmitting = ref(false);
 const contentOptions = [
     { value: 'text', label: 'Texto' },
@@ -95,7 +94,6 @@ watch(
 );
 
 function saveLesson(): void {
-    requestError.value = '';
     isSubmitting.value = true;
 
     const options = {
@@ -104,13 +102,20 @@ function saveLesson(): void {
         onFinish: () => {
             isSubmitting.value = false;
         },
+        onError: (errors: Record<string, string>) => {
+            if (errors.general) {
+                void notifyError(errors.general, 'No se pudo guardar la lección');
+            }
+        },
         onHttpException: (response: { status: number }) => {
             if (response.status !== 409) {
                 return;
             }
 
-            requestError.value =
-                'Esta lección fue actualizada por otra persona. Tus cambios siguen aquí; copia tu contenido y recarga para revisar la versión más reciente.';
+            void notifyError(
+                'Esta lección fue actualizada por otra persona. Tus cambios siguen aquí; copia tu contenido y recarga para revisar la versión más reciente.',
+                'Conflicto al guardar',
+            );
 
             return false;
         },
@@ -145,8 +150,6 @@ function saveLesson(): void {
                 <h1 class="text-2xl font-semibold">{{ lesson ? 'Editar lección' : 'Nueva lección' }}</h1>
                 <p class="text-sm text-text-muted">{{ unit.course_name }} · {{ unit.title }}</p>
             </header>
-
-            <Alert v-if="requestError" variant="danger">{{ requestError }}</Alert>
 
             <form
                 class="flex flex-col gap-5 rounded-card border border-border bg-panel p-5"

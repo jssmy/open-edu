@@ -6,6 +6,9 @@ import type { AvailableCourseItem, StudentClassItem } from '@/pages/Student/MyCl
 const postMock = vi.fn();
 const deleteMock = vi.fn();
 const requestAlertDialogMock = vi.fn().mockResolvedValue(true);
+const notifyErrorMock = vi.fn().mockResolvedValue(true);
+const notifySuccessMock = vi.fn().mockResolvedValue(true);
+let nextPostOutcome: { type: 'success' } | { type: 'error'; errors: Record<string, string> } | null = null;
 
 vi.mock('@inertiajs/vue3', () => ({
     Head: { template: '<div><slot /></div>' },
@@ -15,8 +18,21 @@ vi.mock('@inertiajs/vue3', () => ({
     },
     router: {
         get: vi.fn(),
-        post: (url: string, data: unknown, options?: { onFinish?: () => void }) => {
+        post: (
+            url: string,
+            data: unknown,
+            options?: {
+                onSuccess?: () => void;
+                onError?: (errors: Record<string, string>) => void;
+                onFinish?: () => void;
+            },
+        ) => {
             postMock(url, data, options);
+            if (nextPostOutcome?.type === 'success') {
+                options?.onSuccess?.();
+            } else if (nextPostOutcome?.type === 'error') {
+                options?.onError?.(nextPostOutcome.errors);
+            }
             options?.onFinish?.();
         },
         delete: (url: string, options?: { onFinish?: () => void }) => {
@@ -40,9 +56,19 @@ vi.mock('@/design-system/ScheduleCalendar.vue', () => ({
 
 vi.mock('@/composables/useAlertDialog', () => ({
     requestAlertDialog: (...args: unknown[]) => requestAlertDialogMock(...args),
+    notifyError: (...args: unknown[]) => notifyErrorMock(...args),
+    notifySuccess: (...args: unknown[]) => notifySuccessMock(...args),
 }));
 
 describe('Student/MyClasses.vue', () => {
+    beforeEach(() => {
+        postMock.mockClear();
+        deleteMock.mockClear();
+        requestAlertDialogMock.mockClear();
+        notifyErrorMock.mockClear();
+        notifySuccessMock.mockClear();
+        nextPostOutcome = null;
+    });
     beforeEach(() => {
         postMock.mockClear();
         deleteMock.mockClear();
@@ -206,5 +232,62 @@ describe('Student/MyClasses.vue', () => {
         await Promise.resolve();
         expect(requestAlertDialogMock).toHaveBeenCalled();
         expect(deleteMock).toHaveBeenCalledWith('/my/classes/10/unenroll', expect.any(Object));
+    });
+
+    it('muestra alerta modal de error ante cruce de horarios y libera el botón', async () => {
+        const conflictMsg =
+            'Cruce de horario el 2026-12-01 (09:00–11:00) con el curso «Matemática» (Sesión 1).';
+        nextPostOutcome = {
+            type: 'error',
+            errors: { course_offering_id: conflictMsg },
+        };
+
+        const wrapper = createWrapper();
+        const button = wrapper.find('[data-testid="enroll-offering-50"]');
+        await button.trigger('click');
+
+        expect(notifyErrorMock).toHaveBeenCalledWith(conflictMsg, 'Inscripción fallida');
+        expect((button.element as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('muestra alerta modal para errores de curso, error general y respaldo genérico', async () => {
+        const wrapper = createWrapper();
+        const button = wrapper.find('[data-testid="enroll-offering-50"]');
+
+        nextPostOutcome = {
+            type: 'error',
+            errors: { course: 'Solo se puede matricular en cursos publicados.' },
+        };
+        await button.trigger('click');
+        expect(notifyErrorMock).toHaveBeenCalledWith(
+            'Solo se puede matricular en cursos publicados.',
+            'Inscripción fallida',
+        );
+
+        nextPostOutcome = {
+            type: 'error',
+            errors: { general: 'Error general de matrícula.' },
+        };
+        await button.trigger('click');
+        expect(notifyErrorMock).toHaveBeenCalledWith('Error general de matrícula.', 'Inscripción fallida');
+
+        nextPostOutcome = { type: 'error', errors: {} };
+        await button.trigger('click');
+        expect(notifyErrorMock).toHaveBeenCalledWith(
+            'No se pudo completar la inscripción. Inténtalo nuevamente.',
+            'Inscripción fallida',
+        );
+    });
+
+    it('muestra alerta modal de éxito cuando la inscripción se completa', async () => {
+        nextPostOutcome = { type: 'success' };
+        const wrapper = createWrapper();
+
+        await wrapper.find('[data-testid="enroll-offering-50"]').trigger('click');
+
+        expect(notifySuccessMock).toHaveBeenCalledWith(
+            'Te has inscrito en el curso y actualizado tu horario.',
+            'Inscripción exitosa',
+        );
     });
 });

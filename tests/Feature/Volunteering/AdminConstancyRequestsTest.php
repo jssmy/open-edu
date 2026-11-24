@@ -56,7 +56,8 @@ it('permite al administrador revisar snapshots, aprobar y emitir constancia PDF 
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Admin/Volunteering/ConstancyRequestDetail')
-            ->missing('requestDetail.answers'));
+            ->missing('requestDetail.answers')
+            ->missing('requestDetail.submission'));
 
     $this->actingAs($admin)
         ->get('/admin/volunteering/responses')
@@ -140,4 +141,75 @@ it('permite rechazar solicitud con motivo y al docente reenviar encuesta', funct
         ->assertRedirect('/teacher/volunteering');
 
     expect(VolunteerConstancyRequestModel::query()->count())->toBe(2);
+});
+
+it('calcula e incluye el total de horas dictadas desde las sesiones programadas al aprobar la constancia', function () {
+    Storage::fake('local');
+    $admin = userWithRole(Role::Administrador);
+    $teacher = userWithRole(Role::Docente);
+    $course = Course::factory()->create(['name' => 'Robótica Educativa', 'status' => 'published']);
+
+    $offering = CourseOffering::factory()->create([
+        'course_id' => $course->id,
+        'starts_on' => now()->subDays(10)->toDateString(),
+        'ends_on' => now()->subDays(2)->toDateString(),
+        'status' => OfferingStatus::Published->value,
+    ]);
+    $offering->teachers()->attach($teacher->id);
+
+    // 2 sesiones válidas de 2.5 horas cada una (= 5 horas) + 1 sesión cancelada que no debe sumar
+    $offering->sessions()->createMany([
+        [
+            'title' => 'Sesión 1',
+            'session_date' => now()->subDays(10)->toDateString(),
+            'starts_at' => '09:00',
+            'ends_at' => '11:30',
+            'teacher_id' => $teacher->id,
+            'status' => 'scheduled',
+        ],
+        [
+            'title' => 'Sesión 2',
+            'session_date' => now()->subDays(2)->toDateString(),
+            'starts_at' => '14:00',
+            'ends_at' => '16:30',
+            'teacher_id' => $teacher->id,
+            'status' => 'scheduled',
+        ],
+        [
+            'title' => 'Sesión Cancelada',
+            'session_date' => now()->subDays(5)->toDateString(),
+            'starts_at' => '10:00',
+            'ends_at' => '12:00',
+            'teacher_id' => $teacher->id,
+            'status' => 'cancelled',
+        ],
+    ]);
+
+    $q = SurveyQuestionModel::query()->create([
+        'prompt' => '¿Cómo fue tu experiencia en el taller?',
+        'type' => 'text',
+        'options' => null,
+        'is_required' => true,
+        'is_active' => true,
+        'sort_order' => 1,
+    ]);
+
+    $this->actingAs($teacher)
+        ->post("/teacher/volunteering/offerings/{$offering->id}/survey", [
+            'answers' => [$q->id => 'Excelente experiencia.'],
+        ])
+        ->assertRedirect();
+
+    $requestModel = VolunteerConstancyRequestModel::query()->firstOrFail();
+
+    $this->actingAs($admin)
+        ->post("/admin/volunteering/requests/{$requestModel->id}/approve")
+        ->assertRedirect();
+
+    $constancy = VolunteerConstancyModel::query()->where('request_id', $requestModel->id)->firstOrFail();
+    expect((float) $constancy->total_hours)->toBe(5.0);
+
+    $storagePath = VolunteerConstancyPdfGenerator::resolveStoragePath($constancy->file_url);
+    $pdfContent = Storage::disk('local')->get($storagePath);
+    expect($pdfContent)->toContain('Total dictado: 5 horas');
 });

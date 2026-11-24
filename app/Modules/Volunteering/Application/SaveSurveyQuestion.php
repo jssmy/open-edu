@@ -60,6 +60,7 @@ final class SaveSurveyQuestion
         );
 
         $saved = $this->repository->saveQuestion($entity);
+        $this->repository->bumpSurveyVersion();
 
         $this->auditor->log(
             $questionId === null ? 'volunteering.question.created' : 'volunteering.question.updated',

@@ -21,6 +21,7 @@ final class DeleteSurveyQuestion
         }
 
         $this->repository->deleteQuestion($questionId);
+        $this->repository->bumpSurveyVersion();
 
         $this->auditor->log('volunteering.question.deleted', $actorId, "volunteer_survey_question:{$questionId}");
     }

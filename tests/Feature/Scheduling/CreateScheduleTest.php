@@ -59,8 +59,8 @@ it('creates an in-person course offering with a single teacher, dated sessions, 
     $this->assertDatabaseHas('course_offerings', [
         'course_id' => $course->id,
         'group_code' => 'GRP-2026-A',
-        'starts_on' => '2026-11-01',
-        'ends_on' => '2027-02-28',
+        'starts_on' => '2026-11-10',
+        'ends_on' => '2026-11-12',
         'modality' => 'in_person',
         'status' => 'published',
     ]);
@@ -239,4 +239,43 @@ it('forbids users without scheduling.manage from accessing scheduling endpoints'
 
     $this->actingAs($teacher)->get('/scheduling')->assertForbidden();
     $this->actingAs($teacher)->post('/scheduling/schedules', [])->assertForbidden();
+});
+
+it('calcula starts_on y ends_on automáticamente desde las sesiones programadas', function () {
+    $admin = userWithRole(Role::Administrador);
+    $teacher = userWithRole(Role::Docente);
+    $course = Course::factory()->published()->create(['target_role' => 'estudiante']);
+
+    $this->actingAs($admin)->post('/scheduling/schedules', [
+        'course_id' => $course->id,
+        'starts_on' => '2026-01-01',
+        'ends_on' => '2026-12-31',
+        'modality' => 'virtual',
+        'status' => 'published',
+        'teacher_ids' => [$teacher->id],
+        'sessions' => [
+            [
+                'title' => 'Sesión 1',
+                'session_date' => '2026-11-10',
+                'starts_at' => '09:00',
+                'ends_at' => '11:00',
+                'teacher_id' => $teacher->id,
+                'status' => 'scheduled',
+            ],
+            [
+                'title' => 'Sesión 2',
+                'session_date' => '2026-11-14',
+                'starts_at' => '09:00',
+                'ends_at' => '11:00',
+                'teacher_id' => $teacher->id,
+                'status' => 'scheduled',
+            ],
+        ],
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('course_offerings', [
+        'course_id' => $course->id,
+        'starts_on' => '2026-11-10',
+        'ends_on' => '2026-11-14',
+    ]);
 });

@@ -10,6 +10,7 @@ import EmptyState from '@/design-system/EmptyState.vue';
 import ProgressBar from '@/components/progress/ProgressBar.vue';
 import Spinner from '@/design-system/Spinner.vue';
 import RichTextContent from '@/components/editor/RichTextContent.vue';
+import { notifyError } from '@/composables/useAlertDialog';
 import type { RichTextDocument } from '@/types/richText';
 
 interface Lesson {
@@ -86,7 +87,6 @@ const isFinishedCourse = computed(() => props.isReadOnly || props.course.is_fini
 
 const completingLessonId = ref<number | null>(null);
 const claimingCertificate = ref(false);
-const completionError = ref<string | null>(null);
 const isDrawerOpen = ref(false);
 
 function claimCertificate(): void {
@@ -94,7 +94,6 @@ function claimCertificate(): void {
         return;
     }
 
-    completionError.value = null;
     claimingCertificate.value = true;
     router.post(
         `/courses/${props.course.id}/certificate`,
@@ -102,8 +101,10 @@ function claimCertificate(): void {
         {
             preserveScroll: true,
             onError: (errors) => {
-                completionError.value =
-                    errors.certificate ?? errors.general ?? 'No se pudo emitir el certificado.';
+                void notifyError(
+                    errors.certificate ?? errors.general ?? 'No se pudo emitir el certificado.',
+                    'No se pudo emitir el certificado',
+                );
             },
             onFinish: () => {
                 claimingCertificate.value = false;
@@ -283,7 +284,6 @@ function completeLesson(lesson: Lesson, action: 'complete' | 'toggle' = 'complet
         return;
     }
 
-    completionError.value = null;
     completingLessonId.value = lesson.id;
 
     const offeringId = props.course_offering_id ?? props.course.course_offering_id ?? null;
@@ -297,8 +297,10 @@ function completeLesson(lesson: Lesson, action: 'complete' | 'toggle' = 'complet
         {
             preserveScroll: true,
             onError: (errors) => {
-                completionError.value =
-                    errors.general ?? 'No se pudo guardar el progreso. Inténtalo nuevamente.';
+                void notifyError(
+                    errors.general ?? 'No se pudo guardar el progreso. Inténtalo nuevamente.',
+                    'No se pudo guardar el progreso',
+                );
             },
             onFinish: () => {
                 completingLessonId.value = null;
@@ -377,8 +379,6 @@ function isStoredContent(content: Lesson['content']): boolean {
         <Alert v-if="isFinishedCourse" variant="warning" class="mb-4">
             ℹ️ Este curso finalizó {{ course.ends_on ? `el ${course.ends_on}` : '' }}. Se encuentra en <strong>modo de consulta</strong>: puedes revisar los materiales y contenidos, pero no es posible modificar tu avance ni rendir evaluaciones.
         </Alert>
-
-        <Alert v-if="completionError" variant="danger" class="mb-4">{{ completionError }}</Alert>
 
         <EmptyState
             v-if="flattenedLessons.length === 0 && !hasPresentation"

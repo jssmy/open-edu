@@ -11,6 +11,7 @@ use App\Modules\Volunteering\Application\SaveSurveyQuestion;
 use App\Modules\Volunteering\Application\ToggleSurveyQuestionStatus;
 use App\Modules\Volunteering\Domain\QuestionType;
 use App\Modules\Volunteering\Domain\SurveyQuestion;
+use App\Modules\Volunteering\Domain\VolunteeringRepository;
 use App\Modules\Volunteering\Infrastructure\Http\Requests\ReorderSurveyQuestionsRequest;
 use App\Modules\Volunteering\Infrastructure\Http\Requests\SaveSurveyQuestionRequest;
 use DomainException;
@@ -19,6 +20,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminSurveyQuestionController extends Controller
 {
@@ -61,6 +63,36 @@ class AdminSurveyQuestionController extends Controller
         return Inertia::render('Admin/Volunteering/SurveyResponses', [
             'submissions' => $result['data'],
             'meta' => $result['meta'],
+        ]);
+    }
+
+    public function export(VolunteeringRepository $repository): StreamedResponse
+    {
+        $rows = $repository->exportAnonymousSurveyResponses();
+
+        return response()->streamDownload(function () use ($rows): void {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+
+            // BOM UTF-8 para compatibilidad con Excel
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['codigo_envio', 'version_encuesta', 'fecha_envio', 'pregunta', 'respuesta']);
+
+            foreach ($rows as $row) {
+                fputcsv($handle, [
+                    $row['submission_code'],
+                    $row['survey_version'],
+                    $row['submitted_at'],
+                    $row['question_prompt'],
+                    $row['answer_text'],
+                ]);
+            }
+
+            fclose($handle);
+        }, 'encuesta-ong-respuestas.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
 

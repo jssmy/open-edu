@@ -58,7 +58,17 @@ class SaveCourseRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->can('courses.manage') ?? false;
+        $user = $this->user();
+        if ($user === null) {
+            return false;
+        }
+
+        $course = $this->route('course');
+        if ($course instanceof Course) {
+            return $user->can('update', $course);
+        }
+
+        return $user->can('courses.manage');
     }
 
     public function rules(): array

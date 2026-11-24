@@ -15,6 +15,9 @@ interface FinishedOfferingItem {
     starts_on: string | null;
     ends_on: string | null;
     effective_status: string;
+    total_hours?: number;
+    total_lessons?: number;
+    completed_lessons?: number;
     latest_request: {
         id: number;
         status: 'pending' | 'approved' | 'rejected';
@@ -94,6 +97,12 @@ function statusVariant(status: string): 'warning' | 'success' | 'danger' | 'neut
 
                         <p class="text-sm text-text-muted">
                             Período dictado: {{ item.starts_on ?? '—' }} al {{ item.ends_on ?? '—' }}
+                            <span v-if="(item.total_hours ?? 0) > 0" class="ml-2 font-medium text-text">
+                                · {{ item.total_hours }} h
+                            </span>
+                            <span v-if="(item.total_lessons ?? 0) > 0" class="ml-2 font-medium text-success">
+                                · {{ item.completed_lessons }}/{{ item.total_lessons }} lecciones dictadas (100%)
+                            </span>
                         </p>
 
                         <div

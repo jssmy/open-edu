@@ -12,5 +12,6 @@ final class VolunteerConstancy
         public readonly string $code,
         public readonly string $fileUrl,
         public readonly string $issuedAt,
+        public readonly float $totalHours = 0.0,
     ) {}
 }

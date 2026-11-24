@@ -136,3 +136,28 @@ it('no permite asignar un rol inactivo a un usuario', function () {
 
     $response->assertSessionHasErrors(['role']);
 });
+
+it('paginates roles listing with a maximum of 10 roles per page', function () {
+    for ($i = 1; $i <= 9; $i++) {
+        $this->actingAs($this->admin)->post('/roles', [
+            'name' => "RolExtra{$i}",
+            'permissions' => [],
+        ])->assertRedirect('/roles');
+    }
+
+    $this->actingAs($this->admin)
+        ->get('/roles')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Roles/Index')
+            ->has('roles', 10)
+            ->where('meta.page', 1)
+            ->where('meta.last_page', 2));
+
+    $this->actingAs($this->admin)
+        ->get('/roles?page=2')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Roles/Index')
+            ->where('meta.page', 2));
+});

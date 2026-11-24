@@ -118,6 +118,7 @@ interface VolunteeringRepository
     /**
      * @return array{
      *     data: list<array{
+     *         survey_version: string,
      *         submitted_at: string,
      *         answers: list<array{
      *             id: int,
@@ -130,6 +131,21 @@ interface VolunteeringRepository
      * }
      */
     public function paginateAnonymousSurveyResponses(int $page = 1, int $perPage = 15): array;
+
+    public function bumpSurveyVersion(): string;
+
+    public function currentSurveyVersion(): string;
+
+    /**
+     * @return list<array{
+     *     submission_code: string,
+     *     survey_version: string,
+     *     submitted_at: string,
+     *     question_prompt: string,
+     *     answer_text: string
+     * }>
+     */
+    public function exportAnonymousSurveyResponses(): array;
 
     public function approveConstancyRequest(int $requestId, int $reviewerId, ConstancyPdfGenerator $pdfGenerator): VolunteerConstancy;
 

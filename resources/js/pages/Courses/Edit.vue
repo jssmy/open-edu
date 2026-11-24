@@ -2,13 +2,13 @@
 import { computed, ref } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
-import Alert from '@/design-system/Alert.vue';
 import Button from '@/design-system/Button.vue';
 import FormField from '@/design-system/FormField.vue';
 import FileInput from '@/design-system/FileInput.vue';
 import Input from '@/design-system/Input.vue';
 import Select from '@/design-system/Select.vue';
 import RichTextEditor from '@/components/editor/RichTextEditor.vue';
+import { notifyError } from '@/composables/useAlertDialog';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { emptyRichTextDocument, type RichTextDocument } from '@/types/richText';
 
@@ -46,7 +46,7 @@ const props = withDefaults(
 const form = useForm({
     name: props.course?.name ?? '',
     target_role: props.course?.target_role ?? 'estudiante',
-    issues_certificate: props.course?.issues_certificate ?? true,
+    issues_certificate: props.course?.issues_certificate ?? false,
     description: props.course?.description ?? emptyRichTextDocument(),
     objectives: props.course?.objectives ?? emptyRichTextDocument(),
     intro_video_url: props.course?.intro_video_url ?? '',
@@ -90,7 +90,6 @@ function removeCover(): void {
     form.remove_cover = true;
     coverPreview.value = null;
 }
-const requestError = ref('');
 const isSubmitting = ref(false);
 const introVideoUrl = computed({
     get: () => form.intro_video_url,
@@ -124,7 +123,6 @@ function encodeForMultipart<
 }
 
 function saveCourse(): void {
-    requestError.value = '';
     isSubmitting.value = true;
 
     const options = {
@@ -132,13 +130,20 @@ function saveCourse(): void {
         onFinish: () => {
             isSubmitting.value = false;
         },
+        onError: (errors: Record<string, string>) => {
+            if (errors.general) {
+                void notifyError(errors.general, 'No se pudo guardar el curso');
+            }
+        },
         onHttpException: (response: { status: number }) => {
             if (response.status !== 409) {
                 return;
             }
 
-            requestError.value =
-                'Este curso fue actualizado por otra persona. Tus cambios siguen aquí; copia tu contenido y recarga para revisar la versión más reciente.';
+            void notifyError(
+                'Este curso fue actualizado por otra persona. Tus cambios siguen aquí; copia tu contenido y recarga para revisar la versión más reciente.',
+                'Conflicto al guardar',
+            );
 
             return false;
         },
@@ -176,8 +181,6 @@ function saveCourse(): void {
                 </Link>
                 <h1 class="text-2xl font-semibold">{{ course ? 'Editar curso' : 'Nuevo curso' }}</h1>
             </header>
-
-            <Alert v-if="requestError" variant="danger">{{ requestError }}</Alert>
 
             <form
                 class="flex flex-col gap-5 rounded-card border border-border bg-panel p-5"

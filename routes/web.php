@@ -68,6 +68,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('can:courses.manage')->group(function () {
         Route::post('/courses', [CourseController::class, 'store'])->name('courses.store');
+        Route::post('/courses/{course}/copy', [CourseController::class, 'copy'])->name('courses.copy');
         Route::put('/courses/{course}', [CourseController::class, 'update'])->name('courses.update');
         Route::delete('/courses/{course}', [CourseController::class, 'destroy'])->name('courses.destroy');
         Route::patch('/courses/{course}/status', [CourseController::class, 'status'])->name('courses.status');
@@ -193,6 +194,8 @@ Route::middleware('auth')->group(function () {
             ->name('admin.volunteering.questions.index');
         Route::get('/admin/volunteering/responses', [AdminSurveyQuestionController::class, 'responses'])
             ->name('admin.volunteering.responses.index');
+        Route::get('/admin/volunteering/responses/export', [AdminSurveyQuestionController::class, 'export'])
+            ->name('admin.volunteering.responses.export');
         Route::post('/admin/volunteering/questions', [AdminSurveyQuestionController::class, 'store'])
             ->name('admin.volunteering.questions.store');
         Route::put('/admin/volunteering/questions/{question}', [AdminSurveyQuestionController::class, 'update'])

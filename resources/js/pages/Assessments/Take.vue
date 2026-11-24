@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
-import Alert from '@/design-system/Alert.vue';
 import Button from '@/design-system/Button.vue';
 import Card from '@/design-system/Card.vue';
 import EmptyState from '@/design-system/EmptyState.vue';
 import RichTextContent from '@/components/editor/RichTextContent.vue';
+import { notifyError } from '@/composables/useAlertDialog';
 import type { RichTextDocument } from '@/types/richText';
 
 interface Choice {
@@ -50,7 +50,15 @@ function isComplete(): boolean {
 }
 
 function submitAttempt() {
-    form.post(`/assessments/${props.assessment.id}/attempts`, { preserveScroll: true });
+    form.post(`/assessments/${props.assessment.id}/attempts`, {
+        preserveScroll: true,
+        onError: (errors) => {
+            void notifyError(
+                errors.answers ?? 'Revisa las respuestas antes de enviar.',
+                'No se pudo enviar la evaluación',
+            );
+        },
+    });
 }
 </script>
 
@@ -85,10 +93,6 @@ function submitAttempt() {
                     label="Instrucciones de la evaluación"
                 />
             </header>
-
-            <Alert v-if="form.errors.answers" variant="danger" role="alert">
-                {{ form.errors.answers }}
-            </Alert>
 
             <EmptyState
                 v-if="assessment.questions.length === 0"

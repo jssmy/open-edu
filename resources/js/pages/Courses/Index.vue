@@ -12,6 +12,7 @@ import Input from '@/design-system/Input.vue';
 import Pagination from '@/design-system/Pagination.vue';
 import Select from '@/design-system/Select.vue';
 import { useListFilters } from '@/services/listFilters';
+import { notifyError, notifySuccess } from '@/composables/useAlertDialog';
 
 interface RoleOption {
     value: string;
@@ -104,6 +105,17 @@ function selfEnroll(courseId: number): void {
         {},
         {
             preserveScroll: true,
+            onSuccess: () => {
+                void notifySuccess('Te has inscrito en el curso.', 'Inscripción exitosa');
+            },
+            onError: (errors) => {
+                const message =
+                    errors.course_id ??
+                    errors.course ??
+                    errors.general ??
+                    'No se pudo completar la inscripción. Inténtalo nuevamente.';
+                void notifyError(message, 'Inscripción fallida');
+            },
             onFinish: () => {
                 enrollingCourseId.value = null;
             },

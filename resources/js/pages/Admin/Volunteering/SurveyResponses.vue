@@ -14,6 +14,7 @@ interface AnonymousAnswer {
 }
 
 interface AnonymousSubmission {
+    survey_version?: string;
     submitted_at: string;
     answers: AnonymousAnswer[];
 }
@@ -61,6 +62,12 @@ function goToPage(page: number): void {
                     </Link>
                     <h1 class="mt-1 text-2xl font-bold tracking-tight">Respuestas Anónimas de Encuesta ONG</h1>
                 </div>
+                <a
+                    href="/admin/volunteering/responses/export"
+                    class="inline-flex items-center justify-center rounded-control bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-95"
+                >
+                    Exportar CSV
+                </a>
             </div>
 
             <Alert variant="info" title="Confidencialidad">
@@ -77,7 +84,11 @@ function goToPage(page: number): void {
             <div v-else class="space-y-4">
                 <Card v-for="(submission, idx) in submissions" :key="idx" class="p-6 space-y-3">
                     <p class="text-xs text-text-muted">
-                        Participación anónima · Enviada el
+                        Participación anónima ·
+                        <span v-if="submission.survey_version" class="font-semibold text-text">
+                            Versión {{ submission.survey_version }}
+                        </span>
+                        · Enviada el
                         {{ submission.submitted_at ? new Date(submission.submitted_at).toLocaleDateString('es-PE') : '—' }}
                     </p>
                     <div class="space-y-3">

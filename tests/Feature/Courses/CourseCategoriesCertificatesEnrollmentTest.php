@@ -29,7 +29,7 @@ it('rejects course-categories endpoint since categories no longer exist', functi
         ->assertNotFound();
 });
 
-it('administrator creates a course selecting target_role directly and issues_certificate defaults to true', function (): void {
+it('administrator creates a course selecting target_role directly and issues_certificate defaults to false', function (): void {
     $admin = userWithRole(Role::Administrador);
 
     $this->actingAs($admin)
@@ -42,7 +42,7 @@ it('administrator creates a course selecting target_role directly and issues_cer
     $course = Course::query()->where('name', 'Pedagogía Inclusiva')->firstOrFail();
 
     expect($course->target_role)->toBe('docente')
-        ->and($course->issues_certificate)->toBeTrue();
+        ->and($course->issues_certificate)->toBeFalse();
 });
 
 it('scheduling only shows courses with estudiante target_role', function (): void {
@@ -180,4 +180,28 @@ it('teacher courses seeder creates published teacher courses with target_role do
 
     $teacherCourses = Course::query()->where('target_role', 'docente')->where('status', 'published')->get();
     expect($teacherCourses->count())->toBeGreaterThanOrEqual(2);
+});
+
+it('published course cannot be edited afterwards', function (): void {
+    $admin = userWithRole(Role::Administrador);
+    $course = Course::factory()->published()->create([
+        'name' => 'Curso Publicado Inmutable',
+        'issues_certificate' => false,
+    ])->fresh();
+
+    $this->actingAs($admin)
+        ->get("/courses/{$course->id}/edit")
+        ->assertForbidden();
+
+    $this->actingAs($admin)
+        ->put("/courses/{$course->id}", [
+            'name' => 'Curso Editado',
+            'target_role' => 'estudiante',
+            'issues_certificate' => true,
+            'lock_version' => $course->lock_version,
+        ])
+        ->assertForbidden();
+
+    expect($course->fresh()->name)->toBe('Curso Publicado Inmutable')
+        ->and($course->fresh()->issues_certificate)->toBeFalse();
 });

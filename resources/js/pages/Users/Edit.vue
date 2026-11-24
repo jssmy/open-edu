@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
-import Alert from '@/design-system/Alert.vue';
 import Button from '@/design-system/Button.vue';
 import Card from '@/design-system/Card.vue';
 import FormField from '@/design-system/FormField.vue';
 import Input from '@/design-system/Input.vue';
 import Select from '@/design-system/Select.vue';
+import { notifyError } from '@/composables/useAlertDialog';
 
 const props = defineProps<{
     user: { id: number; name: string; email: string; role: string | null };
@@ -18,6 +18,16 @@ const form = useForm({
     role: props.user.role ?? 'estudiante',
     password: '',
 });
+
+function submit() {
+    form.put(`/users/${props.user.id}`, {
+        onError: (errors) => {
+            if (errors.general) {
+                void notifyError(errors.general);
+            }
+        },
+    });
+}
 </script>
 
 <template>
@@ -25,10 +35,7 @@ const form = useForm({
     <AppLayout>
         <h1 class="mb-4 text-xl font-semibold">Editar usuario</h1>
         <Card class="max-w-lg">
-            <Alert v-if="$page.props.errors?.general" variant="danger" class="mb-4">{{
-                $page.props.errors.general
-            }}</Alert>
-            <form class="flex flex-col gap-4" @submit.prevent="form.put(`/users/${user.id}`)">
+            <form class="flex flex-col gap-4" @submit.prevent="submit">
                 <FormField id="name" label="Nombre" :error="form.errors.name">
                     <Input id="name" v-model="form.name" :error="form.errors.name" />
                 </FormField>

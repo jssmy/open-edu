@@ -45,6 +45,22 @@ final class EloquentAssessmentRepository implements AssessmentRepository
     public function update(int $assessmentId, int $expectedVersion, array $attributes): void
     {
         DB::transaction(function () use ($assessmentId, $expectedVersion, $attributes): void {
+            $assessment = Assessment::query()->lockForUpdate()->findOrFail($assessmentId);
+
+            if ($assessment->is_published) {
+                throw new DomainException(
+                    'No se puede editar una evaluación que ya fue publicada.',
+                    'assessment',
+                );
+            }
+
+            if ($assessment->attempts()->exists()) {
+                throw new DomainException(
+                    'No se puede editar una evaluación que ya tiene intentos registrados.',
+                    'assessment',
+                );
+            }
+
             $updated = Assessment::query()
                 ->whereKey($assessmentId)
                 ->where('lock_version', $expectedVersion)
@@ -61,15 +77,6 @@ final class EloquentAssessmentRepository implements AssessmentRepository
             if ($updated !== 1) {
                 throw new StaleContentVersionException(
                     'El contenido cambió desde que abriste esta página. Recarga para revisar los cambios.',
-                );
-            }
-
-            $assessment = Assessment::query()->findOrFail($assessmentId);
-
-            if ($assessment->attempts()->exists()) {
-                throw new DomainException(
-                    'No se puede editar una evaluación que ya tiene intentos registrados.',
-                    'assessment',
                 );
             }
 
@@ -113,14 +120,7 @@ final class EloquentAssessmentRepository implements AssessmentRepository
     {
         DB::transaction(function () use ($assessmentId): void {
             $assessment = Assessment::query()->lockForUpdate()->findOrFail($assessmentId);
-
-            if ($assessment->attempts()->exists()) {
-                throw new DomainException(
-                    'No se puede eliminar una evaluación que ya tiene intentos registrados.',
-                    'assessment',
-                );
-            }
-
+            $assessment->attempts()->delete();
             $assessment->delete();
         });
     }

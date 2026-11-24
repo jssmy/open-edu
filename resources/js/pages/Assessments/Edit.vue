@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import Alert from '@/design-system/Alert.vue';
+import Badge from '@/design-system/Badge.vue';
 import Button from '@/design-system/Button.vue';
 import FormField from '@/design-system/FormField.vue';
 import Input from '@/design-system/Input.vue';
+import RichTextContent from '@/components/editor/RichTextContent.vue';
 import RichTextEditor from '@/components/editor/RichTextEditor.vue';
+import { notifyError, notifySuccess, requestAlertDialog } from '@/composables/useAlertDialog';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { emptyRichTextDocument, type RichTextDocument } from '@/types/richText';
 
@@ -65,11 +68,11 @@ const form = useForm({
         })),
     })) ?? [emptyQuestion()],
 });
-const statusMessage = ref('');
-const requestError = ref('');
 const isSubmitting = ref(false);
+const publishedLocally = ref(false);
+const isReadOnly = computed(() => Boolean(props.assessment?.is_published) || publishedLocally.value);
 
-useUnsavedChangesGuard(() => form.isDirty && !isSubmitting.value);
+useUnsavedChangesGuard(() => form.isDirty && !isSubmitting.value && !isReadOnly.value);
 
 function currentAssessmentVersion(): number | null {
     return props.assessment?.lock_version ?? null;
@@ -106,8 +109,10 @@ function chooseCorrect(question: Question, choiceIndex: number) {
 }
 
 function saveAssessment() {
-    requestError.value = '';
-    statusMessage.value = '';
+    if (isReadOnly.value) {
+        return;
+    }
+
     isSubmitting.value = true;
     const isCreatingAssessment = props.assessment === null;
     const options = {
@@ -121,18 +126,23 @@ function saveAssessment() {
             }
 
             form.defaults();
-            statusMessage.value = isCreatingAssessment ? 'Evaluación guardada.' : 'Evaluación actualizada.';
+            void notifySuccess(isCreatingAssessment ? 'Evaluación guardada.' : 'Evaluación actualizada.');
         },
         onError: (errors: Record<string, string>) => {
-            requestError.value = errors.questions ?? errors.general ?? 'Revisa los datos de la evaluación.';
+            void notifyError(
+                errors.assessment ?? errors.questions ?? errors.general ?? 'Revisa los datos de la evaluación.',
+                'No se pudo guardar la evaluación',
+            );
         },
         onHttpException: (response: { status: number }) => {
             if (response.status !== 409) {
                 return;
             }
 
-            requestError.value =
-                'Esta evaluación fue actualizada por otra persona. Tus cambios siguen aquí; copia tu contenido y recarga para revisar la versión más reciente.';
+            void notifyError(
+                'Esta evaluación fue actualizada por otra persona. Tus cambios siguen aquí; copia tu contenido y recarga para revisar la versión más reciente.',
+                'Conflicto al guardar',
+            );
 
             return false;
         },
@@ -156,33 +166,70 @@ function saveAssessment() {
 }
 
 function publishAssessment() {
-    if (!props.assessment) {
+    if (!props.assessment || isReadOnly.value) {
         return;
     }
 
-    requestError.value = '';
-    statusMessage.value = '';
     router.patch(
         `/assessments/${props.assessment.id}/publish`,
         {},
         {
             preserveScroll: true,
             onSuccess: () => {
+                publishedLocally.value = true;
                 form.lock_version = currentAssessmentVersion() ?? form.lock_version;
                 form.defaults();
-                statusMessage.value = 'Evaluación publicada.';
+                void notifySuccess('Evaluación publicada.');
             },
             onError: (errors) => {
-                requestError.value =
-                    errors.questions ?? errors.passing_score ?? 'No se pudo publicar la evaluación.';
+                void notifyError(
+                    errors.questions ?? errors.passing_score ?? 'No se pudo publicar la evaluación.',
+                    'No se pudo publicar',
+                );
             },
         },
     );
 }
+
+async function deleteAssessment() {
+    if (!props.assessment || isSubmitting.value) {
+        return;
+    }
+
+    const confirmed = await requestAlertDialog({
+        variant: 'danger',
+        title: '¿Eliminar esta evaluación?',
+        message:
+            'Esta acción es irreversible y eliminará la evaluación junto con todas sus preguntas y todos los intentos y resultados registrados por los participantes.',
+        confirmLabel: 'Sí, eliminar',
+        cancelLabel: 'Cancelar',
+    });
+
+    if (!confirmed) {
+        return;
+    }
+
+    isSubmitting.value = true;
+    router.delete(`/assessments/${props.assessment.id}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            void notifySuccess('Evaluación eliminada.');
+        },
+        onError: (errors) => {
+            void notifyError(
+                errors.assessment ?? errors.general ?? 'No se pudo eliminar la evaluación.',
+                'No se pudo eliminar',
+            );
+        },
+        onFinish: () => {
+            isSubmitting.value = false;
+        },
+    });
+}
 </script>
 
 <template>
-    <Head :title="assessment ? 'Editar evaluación' : 'Nueva evaluación'" />
+    <Head :title="assessment ? (isReadOnly ? 'Ver evaluación' : 'Editar evaluación') : 'Nueva evaluación'" />
     <AppLayout>
         <main class="mx-auto flex w-full max-w-4xl flex-col gap-6">
             <header class="flex flex-wrap items-start justify-between gap-3">
@@ -190,34 +237,51 @@ function publishAssessment() {
                     <Link :href="`/courses/${course.id}`" class="text-sm text-primary hover:underline">
                         Volver al curso
                     </Link>
-                    <h1 class="text-2xl font-semibold">
-                        {{ assessment ? 'Editar evaluación' : 'Nueva evaluación' }}
-                    </h1>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="text-2xl font-semibold">
+                            {{ assessment ? (isReadOnly ? 'Detalle de evaluación' : 'Editar evaluación') : 'Nueva evaluación' }}
+                        </h1>
+                        <Badge v-if="assessment" :variant="isReadOnly ? 'success' : 'neutral'">
+                            {{ isReadOnly ? 'Publicada' : 'Borrador' }}
+                        </Badge>
+                    </div>
                     <p class="text-sm text-text-muted">{{ course.name }}</p>
                 </div>
-                <Button
-                    v-if="assessment && !assessment.is_published"
-                    variant="secondary"
-                    :disabled="form.processing || form.isDirty"
-                    @click="publishAssessment"
-                >
-                    Publicar evaluación
-                </Button>
+                <div v-if="assessment" class="flex flex-wrap items-center gap-2">
+                    <Button
+                        v-if="!isReadOnly"
+                        variant="secondary"
+                        :disabled="form.processing || form.isDirty"
+                        @click="publishAssessment"
+                    >
+                        Publicar evaluación
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="danger"
+                        :disabled="isSubmitting"
+                        data-testid="delete-assessment-button"
+                        @click="deleteAssessment"
+                    >
+                        Eliminar evaluación
+                    </Button>
+                </div>
                 <p
-                    v-if="assessment && !assessment.is_published && form.isDirty"
+                    v-if="assessment && !isReadOnly && form.isDirty"
                     class="basis-full text-sm text-text-muted"
                 >
                     Guarda los cambios antes de publicar la evaluación.
                 </p>
             </header>
 
-            <Alert v-if="requestError" variant="danger" role="alert">{{ requestError }}</Alert>
-            <Alert v-if="statusMessage" variant="success" role="status">{{ statusMessage }}</Alert>
+            <Alert v-if="isReadOnly" variant="info" data-testid="published-readonly-notice">
+                Esta evaluación ya fue publicada y no puede volver a editarse. Todos los campos se muestran en modo de solo lectura.
+            </Alert>
 
             <form class="flex flex-col gap-6" @submit.prevent="saveAssessment">
                 <section class="grid gap-4 rounded-card border border-border bg-panel p-5 md:grid-cols-3">
                     <FormField id="assessment-title" label="Título" :error="form.errors.title">
-                        <Input id="assessment-title" v-model="form.title" :error="form.errors.title" />
+                        <Input id="assessment-title" v-model="form.title" :readonly="isReadOnly" :error="form.errors.title" />
                     </FormField>
                     <FormField
                         id="assessment-max-attempts"
@@ -228,6 +292,7 @@ function publishAssessment() {
                             id="assessment-max-attempts"
                             v-model.number="form.max_attempts"
                             type="number"
+                            :readonly="isReadOnly"
                             :error="form.errors.max_attempts"
                         />
                     </FormField>
@@ -240,13 +305,26 @@ function publishAssessment() {
                             id="assessment-passing-score"
                             v-model.number="form.passing_score"
                             type="number"
+                            :readonly="isReadOnly"
                             :error="form.errors.passing_score"
                         />
                     </FormField>
                 </section>
 
                 <FormField id="assessment-instructions" label="Instrucciones">
+                    <div
+                        v-if="isReadOnly"
+                        class="rounded-control border border-border bg-surface p-3"
+                    >
+                        <RichTextContent
+                            v-if="form.instructions"
+                            :content="form.instructions"
+                            label="Instrucciones de la evaluación"
+                        />
+                        <p v-else class="text-sm text-text-muted">Sin instrucciones registradas.</p>
+                    </div>
                     <RichTextEditor
+                        v-else
                         id="assessment-instructions"
                         v-model="form.instructions"
                         label="Instrucciones de la evaluación"
@@ -258,7 +336,7 @@ function publishAssessment() {
                 <section class="flex flex-col gap-4" aria-labelledby="questions-heading">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <h2 id="questions-heading" class="text-xl font-semibold">Preguntas</h2>
-                        <Button type="button" variant="secondary" @click="addQuestion">
+                        <Button v-if="!isReadOnly" type="button" variant="secondary" @click="addQuestion">
                             Agregar pregunta
                         </Button>
                     </div>
@@ -270,6 +348,7 @@ function publishAssessment() {
                         <div class="flex items-center justify-between gap-3">
                             <h3 class="font-semibold">Pregunta {{ questionIndex + 1 }}</h3>
                             <Button
+                                v-if="!isReadOnly"
                                 type="button"
                                 variant="danger"
                                 :disabled="form.questions.length === 1"
@@ -281,7 +360,17 @@ function publishAssessment() {
                         </div>
                         <div class="grid gap-4 md:grid-cols-[1fr_10rem]">
                             <FormField :id="`question-${questionIndex}-statement`" label="Enunciado">
+                                <div
+                                    v-if="isReadOnly"
+                                    class="rounded-control border border-border bg-surface p-3"
+                                >
+                                    <RichTextContent
+                                        :content="question.statement"
+                                        :label="`Enunciado de la pregunta ${questionIndex + 1}`"
+                                    />
+                                </div>
                                 <RichTextEditor
+                                    v-else
                                     :id="`question-${questionIndex}-statement`"
                                     v-model="question.statement"
                                     :label="`Enunciado de la pregunta ${questionIndex + 1}`"
@@ -298,6 +387,7 @@ function publishAssessment() {
                                     :id="`question-${questionIndex}-points`"
                                     v-model.number="question.points"
                                     type="number"
+                                    :readonly="isReadOnly"
                                     :error="fieldError(`questions.${questionIndex}.points`)"
                                 />
                             </FormField>
@@ -315,6 +405,7 @@ function publishAssessment() {
                                     type="radio"
                                     :name="`question-${questionIndex}-correct`"
                                     :checked="choice.is_correct"
+                                    :disabled="isReadOnly"
                                     :aria-label="`Alternativa ${choiceIndex + 1} correcta`"
                                     @change="chooseCorrect(question, choiceIndex)"
                                 />
@@ -331,6 +422,7 @@ function publishAssessment() {
                                         <Input
                                             :id="`question-${questionIndex}-choice-${choiceIndex}`"
                                             v-model="choice.text"
+                                            :readonly="isReadOnly"
                                             :error="
                                                 fieldError(
                                                     `questions.${questionIndex}.choices.${choiceIndex}.text`,
@@ -340,6 +432,7 @@ function publishAssessment() {
                                     </FormField>
                                 </div>
                                 <Button
+                                    v-if="!isReadOnly"
                                     type="button"
                                     variant="secondary"
                                     :disabled="question.choices.length <= 2"
@@ -356,7 +449,7 @@ function publishAssessment() {
                             >
                                 {{ fieldError(`questions.${questionIndex}.choices`) }}
                             </p>
-                            <Button type="button" variant="secondary" @click="addChoice(question)">
+                            <Button v-if="!isReadOnly" type="button" variant="secondary" @click="addChoice(question)">
                                 Agregar alternativa
                             </Button>
                         </fieldset>
@@ -364,7 +457,7 @@ function publishAssessment() {
                 </section>
 
                 <div class="flex flex-wrap gap-3">
-                    <Button type="submit" :loading="form.processing">
+                    <Button v-if="!isReadOnly" type="submit" :loading="form.processing">
                         {{ assessment ? 'Guardar cambios' : 'Crear evaluación' }}
                     </Button>
                     <Button

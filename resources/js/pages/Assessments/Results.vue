@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import Alert from '@/design-system/Alert.vue';
 import Badge from '@/design-system/Badge.vue';
 import Card from '@/design-system/Card.vue';
 import EmptyState from '@/design-system/EmptyState.vue';
+import Pagination from '@/design-system/Pagination.vue';
 import RichTextContent from '@/components/editor/RichTextContent.vue';
 import type { RichTextDocument } from '@/types/richText';
 
@@ -32,6 +33,13 @@ const props = withDefaults(
         } | null;
         result?: Result | null;
         results?: Result[];
+        meta?: {
+            page: number;
+            last_page: number;
+            total: number;
+            from: number;
+            to: number;
+        };
         canManage?: boolean;
         isStudent?: boolean;
         backCourseUrl?: string | null;
@@ -55,6 +63,10 @@ const props = withDefaults(
 
 function submittedAt(value: string): string {
     return new Date(value).toLocaleString();
+}
+
+function goToPage(page: number): void {
+    router.get('/my/results', { page: String(page) }, { preserveState: true, preserveScroll: true });
 }
 </script>
 
@@ -232,6 +244,16 @@ function submittedAt(value: string): string {
                     </tbody>
                 </table>
             </Card>
+
+            <Pagination
+                v-if="meta"
+                :page="meta.page"
+                :last-page="meta.last_page"
+                :total="meta.total"
+                :from="meta.from"
+                :to="meta.to"
+                @change="goToPage"
+            />
         </main>
     </AppLayout>
 </template>

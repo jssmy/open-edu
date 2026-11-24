@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
-import Alert from '@/design-system/Alert.vue';
 import Badge from '@/design-system/Badge.vue';
+import { notifyError, notifySuccess } from '@/composables/useAlertDialog';
 import Button from '@/design-system/Button.vue';
 import EmptyState from '@/design-system/EmptyState.vue';
 import FormField from '@/design-system/FormField.vue';
@@ -61,6 +61,12 @@ function create() {
         onSuccess: () => {
             creating.value = false;
             form.reset();
+            void notifySuccess('Usuario creado correctamente.');
+        },
+        onError: (errors) => {
+            if (errors.general) {
+                void notifyError(errors.general);
+            }
         },
     });
 }
@@ -73,9 +79,6 @@ function create() {
             <h1 class="text-xl font-semibold">Usuarios</h1>
             <Button @click="creating = true">Nuevo usuario</Button>
         </div>
-        <Alert v-if="$page.props.errors?.general" variant="danger" class="mb-4">{{
-            $page.props.errors.general
-        }}</Alert>
         <form class="mb-4 flex flex-wrap items-end gap-3" role="search" @submit.prevent="goToPage(1)">
             <div class="min-w-56 flex-1">
                 <label for="filter-q" class="mb-1 block text-xs text-text-muted">Buscar</label>

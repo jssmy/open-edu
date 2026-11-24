@@ -2,7 +2,6 @@
 import { computed, reactive, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
-import Alert from '@/design-system/Alert.vue';
 import Badge from '@/design-system/Badge.vue';
 import Button from '@/design-system/Button.vue';
 import Card from '@/design-system/Card.vue';
@@ -11,6 +10,7 @@ import EmptyState from '@/design-system/EmptyState.vue';
 import IconButton from '@/design-system/IconButton.vue';
 import Input from '@/design-system/Input.vue';
 import Modal from '@/design-system/Modal.vue';
+import Pagination from '@/design-system/Pagination.vue';
 import Select from '@/design-system/Select.vue';
 import Table from '@/design-system/Table.vue';
 import { notifyError, notifySuccess, requestAlertDialog } from '@/composables/useAlertDialog';
@@ -32,6 +32,13 @@ interface RoleRow extends Record<string, unknown> {
 
 const props = defineProps<{
     roles: RoleRow[];
+    meta?: {
+        page: number;
+        last_page: number;
+        total: number;
+        from: number;
+        to: number;
+    };
     filters: { q: string; status: string };
     permissions: PermissionItem[];
 }>();
@@ -158,10 +165,6 @@ async function toggleRoleStatus(role: RoleRow) {
             </Link>
         </div>
 
-        <Alert v-if="$page.props.errors?.general" variant="danger" class="mb-4">
-            {{ $page.props.errors.general }}
-        </Alert>
-
         <!-- Filtros de búsqueda -->
         <form class="mb-4 flex flex-wrap items-end gap-3" role="search" @submit.prevent="goToPage(1)">
             <div class="w-64">
@@ -227,6 +230,16 @@ async function toggleRoleStatus(role: RoleRow) {
                 />
             </template>
         </Table>
+
+        <Pagination
+            v-if="meta"
+            :page="meta.page"
+            :last-page="meta.last_page"
+            :total="meta.total"
+            :from="meta.from"
+            :to="meta.to"
+            @change="goToPage"
+        />
 
         <!-- Modal para editar permisos -->
         <Modal

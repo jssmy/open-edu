@@ -223,7 +223,7 @@ final class GetStudentClasses
                     'excerpt' => $excerpt !== '' ? $excerpt : 'Sin descripción.',
                     'cover_url' => $course->coverUrl(),
                     'units_count' => $course->units->count(),
-                    'issues_certificate' => (bool) ($course->issues_certificate ?? true),
+                    'issues_certificate' => (bool) ($course->issues_certificate ?? false),
                     'teachers' => $course->teachers->map(fn ($t): array => [
                         'id' => $t->id,
                         'name' => $t->name,

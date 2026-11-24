@@ -29,7 +29,7 @@ final class SubmitVolunteerSurvey
         }
 
         if (! $context['is_finished']) {
-            throw new DomainException('Solo puedes responder la encuesta cuando el curso programado haya finalizado.');
+            throw new DomainException('Solo puedes responder la encuesta cuando hayas completado todas las unidades del taller asignado.');
         }
 
         if ($context['has_active_or_approved_request']) {

@@ -30,7 +30,7 @@ final class GetCourseProgress
         $courseProgress = (new CourseProgress($completedLessons, $totalLessons))->toArray();
         $course['progress'] = $courseProgress;
 
-        $issuesCertificate = (bool) ($course['issues_certificate'] ?? true);
+        $issuesCertificate = (bool) ($course['issues_certificate'] ?? false);
         $allAssessmentsPassed = (bool) ($course['all_assessments_passed'] ?? true);
         $course['can_claim_certificate'] = $issuesCertificate
             && $totalLessons > 0

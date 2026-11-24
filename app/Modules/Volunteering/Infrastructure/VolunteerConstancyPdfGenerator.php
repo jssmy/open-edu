@@ -66,6 +66,7 @@ final class VolunteerConstancyPdfGenerator implements ConstancyPdfGenerator
             courseName: $data['course_name'],
             startsOn: $data['starts_on'],
             endsOn: $data['ends_on'],
+            totalHours: (float) ($data['total_hours'] ?? 0),
             issuedDate: $data['issued_date'],
             code: $data['code'],
         );
@@ -92,6 +93,7 @@ final class VolunteerConstancyPdfGenerator implements ConstancyPdfGenerator
         string $courseName,
         ?string $startsOn,
         ?string $endsOn,
+        float $totalHours,
         string $issuedDate,
         string $code,
     ): string {
@@ -115,12 +117,21 @@ final class VolunteerConstancyPdfGenerator implements ConstancyPdfGenerator
             }
         }
 
+        $hoursValue = rtrim(rtrim(number_format($totalHours, 2, '.', ''), '0'), '.');
+        $hoursLabel = $totalHours > 0 ? ($hoursValue === '1' ? '1 hora' : "{$hoursValue} horas") : '';
+
         $periodText = match (true) {
             $startsOn !== null && $endsOn !== null => "Período de dictado: {$startsOn} al {$endsOn}",
             $startsOn !== null => "Inicio de dictado: {$startsOn}",
             $endsOn !== null => "Fin de dictado: {$endsOn}",
             default => '',
         };
+
+        if ($hoursLabel !== '') {
+            $periodText = $periodText !== ''
+                ? "{$periodText} - Total dictado: {$hoursLabel}"
+                : "Total dictado: {$hoursLabel}";
+        }
 
         $lines = [
             'q', '1.00 1.00 1.00 rg', '0 0 842 595 re f', 'Q',

@@ -69,13 +69,20 @@ class SaveSchedule
             ];
         }
 
+        $sessionDates = array_map(static fn (CourseSession $s): string => $s->sessionDate, $domainSessions);
+        sort($sessionDates);
+        $calculatedStartsOn = $sessionDates !== [] ? $sessionDates[0] : (string) $data['starts_on'];
+        $calculatedEndsOn = $sessionDates !== [] ? $sessionDates[count($sessionDates) - 1] : (string) $data['ends_on'];
+        $data['starts_on'] = $calculatedStartsOn;
+        $data['ends_on'] = $calculatedEndsOn;
+
         // Valida invariantes del agregado CourseOffering
         new CourseOffering(
             id: $offeringId,
             courseId: (int) $data['course_id'],
             groupCode: (string) $data['group_code'],
-            startsOn: (string) $data['starts_on'],
-            endsOn: (string) $data['ends_on'],
+            startsOn: $calculatedStartsOn,
+            endsOn: $calculatedEndsOn,
             modality: $modality,
             status: $status,
             teacherIds: $teacherIds,

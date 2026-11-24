@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import type { SharedProps } from '@/types';
 import AppLayout from '@/layouts/AppLayout.vue';
 import Badge from '@/design-system/Badge.vue';
+import Button from '@/design-system/Button.vue';
 import IconButton from '@/design-system/IconButton.vue';
+import Input from '@/design-system/Input.vue';
 import FormField from '@/design-system/FormField.vue';
+import Modal from '@/design-system/Modal.vue';
 import Select from '@/design-system/Select.vue';
-import { requestAlertDialog } from '@/composables/useAlertDialog';
+import { notifyError, notifySuccess, requestAlertDialog } from '@/composables/useAlertDialog';
 import { useCourses } from '@/composables/useCourses';
 import {
     changeCourseStatus,
@@ -68,6 +71,25 @@ function saveStatus() {
     changeCourseStatus(props.course.id, statusForm.status);
 }
 
+const copyModalOpen = ref(false);
+const copyForm = useForm({
+    name: '',
+});
+
+function openCopyModal(): void {
+    copyForm.clearErrors();
+    copyForm.name = `${props.course.name} (Copia)`;
+    copyModalOpen.value = true;
+}
+
+function submitCopy(): void {
+    copyForm.post(`/courses/${props.course.id}/copy`, {
+        onSuccess: () => {
+            copyModalOpen.value = false;
+        },
+    });
+}
+
 async function deleteCourse() {
     if (
         await requestAlertDialog({
@@ -80,6 +102,34 @@ async function deleteCourse() {
     ) {
         removeCourse(props.course.id);
     }
+}
+
+async function deleteAssessment(assessment: { id: number; title: string }) {
+    const confirmed = await requestAlertDialog({
+        variant: 'danger',
+        title: `¿Eliminar la evaluación «${assessment.title}»?`,
+        message:
+            'Esta acción es irreversible y eliminará también todas las preguntas y todos los intentos y resultados registrados por los participantes.',
+        confirmLabel: 'Sí, eliminar',
+        cancelLabel: 'Cancelar',
+    });
+
+    if (!confirmed) {
+        return;
+    }
+
+    router.delete(`/assessments/${assessment.id}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            void notifySuccess('Evaluación eliminada.');
+        },
+        onError: (errors) => {
+            void notifyError(
+                errors.assessment ?? errors.general ?? 'No se pudo eliminar la evaluación.',
+                'No se pudo eliminar',
+            );
+        },
+    });
 }
 const page = usePage<SharedProps>();
 const isTeacherProfile = computed(
@@ -130,12 +180,19 @@ const isTeacherProfile = computed(
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <IconButton
-                        v-if="canManageCourses"
+                        v-if="canManageCourses && course.status !== 'published'"
                         icon="edit"
                         label="Editar curso" show-label
                         :href="`/courses/${course.id}/edit`"
                         variant="primary"
                     />
+                    <Button
+                        v-if="canManageCourses"
+                        variant="secondary"
+                        @click="openCopyModal"
+                    >
+                        Copiar curso
+                    </Button>
                     <IconButton
                         v-if="canManageCourses"
                         icon="users"
@@ -260,13 +317,24 @@ const isTeacherProfile = computed(
                                 {{ assessment.is_published ? 'Publicada' : 'Borrador' }}
                             </Badge>
                         </div>
-                        <IconButton
-                            v-if="canManageContent"
-                            icon="edit"
-                            :label="`Editar evaluación ${assessment.title}`"
-                            :href="`/assessments/${assessment.id}/edit`"
-                            variant="primary"
-                        />
+                        <div v-if="canManageContent" class="flex items-center gap-1">
+                            <IconButton
+                                :icon="assessment.is_published ? 'view' : 'edit'"
+                                :label="
+                                    assessment.is_published
+                                        ? `Ver evaluación ${assessment.title}`
+                                        : `Editar evaluación ${assessment.title}`
+                                "
+                                :href="`/assessments/${assessment.id}/edit`"
+                                variant="primary"
+                            />
+                            <IconButton
+                                icon="delete"
+                                :label="`Eliminar evaluación ${assessment.title}`"
+                                variant="danger"
+                                @click="deleteAssessment(assessment)"
+                            />
+                        </div>
                     </div>
                 </section>
 
@@ -282,5 +350,24 @@ const isTeacherProfile = computed(
                 </section>
             </aside>
         </div>
+
+        <Modal v-model:open="copyModalOpen" title="Copiar curso">
+            <form class="space-y-4" @submit.prevent="submitCopy">
+                <p class="text-sm text-text-muted">
+                    Se duplicará el contenido completo del curso (unidades, lecciones y evaluaciones) en un nuevo curso en borrador. El nombre debe ser distinto al original.
+                </p>
+                <FormField id="copy-course-name" label="Nombre del nuevo curso" :error="copyForm.errors.name">
+                    <Input id="copy-course-name" v-model="copyForm.name" type="text" required />
+                </FormField>
+                <div class="flex justify-end gap-2">
+                    <Button type="button" variant="secondary" @click="copyModalOpen = false">
+                        Cancelar
+                    </Button>
+                    <Button type="submit" :disabled="copyForm.processing">
+                        {{ copyForm.processing ? 'Copiando...' : 'Crear copia' }}
+                    </Button>
+                </div>
+            </form>
+        </Modal>
     </AppLayout>
 </template>

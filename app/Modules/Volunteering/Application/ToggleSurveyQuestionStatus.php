@@ -23,6 +23,7 @@ final class ToggleSurveyQuestionStatus
 
         $question->isActive = ! $question->isActive;
         $saved = $this->repository->saveQuestion($question);
+        $this->repository->bumpSurveyVersion();
 
         $this->auditor->log('volunteering.question.toggled', $actorId, "volunteer_survey_question:{$saved->id}", [
             'is_active' => $saved->isActive,

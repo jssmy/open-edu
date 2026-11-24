@@ -2,7 +2,6 @@
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
-import Alert from '@/design-system/Alert.vue';
 import Badge from '@/design-system/Badge.vue';
 import Button from '@/design-system/Button.vue';
 import Card from '@/design-system/Card.vue';
@@ -68,10 +67,6 @@ function submit() {
         </div>
 
         <Card class="max-w-3xl">
-            <Alert v-if="$page.props.errors?.general" variant="danger" class="mb-4">
-                {{ $page.props.errors.general }}
-            </Alert>
-
             <form class="flex flex-col gap-5" @submit.prevent="submit">
                 <FormField id="name" label="Nombre del rol" :error="form.errors.name">
                     <Input

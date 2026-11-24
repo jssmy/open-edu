@@ -165,7 +165,7 @@ final class EloquentProgressRepository implements ProgressRepository
             'name' => $course->name,
             'description' => $course->description,
             'objectives' => $course->objectives,
-            'issues_certificate' => (bool) ($course->issues_certificate ?? true),
+            'issues_certificate' => (bool) ($course->issues_certificate ?? false),
             'all_assessments_passed' => $allAssessmentsPassed,
             'certificate' => $certificateData,
             'units' => $course->units->map(fn (Unit $unit): array => [
@@ -309,7 +309,7 @@ final class EloquentProgressRepository implements ProgressRepository
                 ->with(['units.lessons' => fn (Relation $query) => $query->where('is_archived', false)])
                 ->findOrFail($courseId);
 
-            if (! (bool) ($course->issues_certificate ?? true)) {
+            if (! (bool) ($course->issues_certificate ?? false)) {
                 throw new DomainException('Este curso no tiene habilitada la emisión de certificados.', 'certificate');
             }
 

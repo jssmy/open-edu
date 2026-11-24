@@ -3,6 +3,7 @@
 namespace App\Modules\Courses\Infrastructure\Policies;
 
 use App\Models\User;
+use App\Modules\Courses\Domain\CourseStatus;
 use App\Modules\Courses\Infrastructure\Models\Course;
 use Illuminate\Auth\Access\Response;
 
@@ -41,6 +42,10 @@ final class CoursePolicy
 
     public function update(User $user, Course $course): Response
     {
+        if ($course->status === CourseStatus::Published->value) {
+            return Response::deny('Un curso publicado no puede editarse.');
+        }
+
         if ($user->hasRole('docente')) {
             return $course->teachers()->whereKey($user->id)->exists()
                 ? Response::allow()

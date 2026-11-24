@@ -13,6 +13,7 @@ use App\Modules\Identity\Domain\RoleRecord;
 use App\Modules\Identity\Infrastructure\Http\Requests\StoreRoleRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,19 +24,37 @@ class RoleController extends Controller
     public function index(Request $request): Response
     {
         $filters = ['q' => (string) $request->query('q', ''), 'status' => (string) $request->query('status', '')];
+        $allRoles = array_map(fn (RoleRecord $r) => [
+            'id' => $r->id,
+            'name' => $r->name,
+            'label' => $r->label,
+            'description' => $r->description,
+            'is_active' => $r->isActive,
+            'is_system' => $r->isSystem,
+            'locked' => $r->name === Role::Administrador->value,
+            'user_count' => $r->userCount,
+            'permissions' => $this->roles->permissionsOf($r->name),
+        ], $this->roles->all($filters['q'], $filters['status']));
+
+        $perPage = 10;
+        $page = max(1, (int) $request->integer('page', 1));
+        $paginator = new LengthAwarePaginator(
+            array_slice($allRoles, ($page - 1) * $perPage, $perPage),
+            count($allRoles),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
 
         return Inertia::render('Roles/Index', [
-            'roles' => array_map(fn (RoleRecord $r) => [
-                'id' => $r->id,
-                'name' => $r->name,
-                'label' => $r->label,
-                'description' => $r->description,
-                'is_active' => $r->isActive,
-                'is_system' => $r->isSystem,
-                'locked' => $r->name === Role::Administrador->value,
-                'user_count' => $r->userCount,
-                'permissions' => $this->roles->permissionsOf($r->name),
-            ], $this->roles->all($filters['q'], $filters['status'])),
+            'roles' => array_values($paginator->items()),
+            'meta' => [
+                'page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'total' => $paginator->total(),
+                'from' => (int) $paginator->firstItem(),
+                'to' => (int) $paginator->lastItem(),
+            ],
             'filters' => $filters,
             'permissions' => array_map(fn (PermissionRecord $p) => $p->toArray(), $this->roles->allPermissionRecords()),
         ]);

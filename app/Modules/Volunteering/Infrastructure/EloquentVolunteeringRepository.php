@@ -3,6 +3,7 @@
 namespace App\Modules\Volunteering\Infrastructure;
 
 use App\Modules\Scheduling\Domain\OfferingStatus;
+use App\Modules\Scheduling\Domain\SessionStatus;
 use App\Modules\Scheduling\Infrastructure\Models\CourseOffering;
 use App\Modules\Volunteering\Domain\ConstancyPdfGenerator;
 use App\Modules\Volunteering\Domain\ConstancyRequestStatus;
@@ -14,8 +15,10 @@ use App\Modules\Volunteering\Domain\VolunteeringRepository;
 use App\Modules\Volunteering\Infrastructure\Persistence\SurveyAnswerModel;
 use App\Modules\Volunteering\Infrastructure\Persistence\SurveyQuestionModel;
 use App\Modules\Volunteering\Infrastructure\Persistence\SurveySubmissionModel;
+use App\Modules\Volunteering\Infrastructure\Persistence\SurveyVersionModel;
 use App\Modules\Volunteering\Infrastructure\Persistence\VolunteerConstancyModel;
 use App\Modules\Volunteering\Infrastructure\Persistence\VolunteerConstancyRequestModel;
+use Carbon\Carbon;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -88,28 +91,60 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
     public function listTeacherFinishedOfferings(int $teacherId): array
     {
         $offerings = CourseOffering::query()
-            ->with('course')
+            ->with(['course.units.lessons' => fn ($q) => $q->where('is_archived', false), 'sessions'])
             ->whereHas('teachers', fn ($q) => $q->where('users.id', $teacherId))
             ->orderByDesc('ends_on')
             ->orderByDesc('id')
-            ->get()
-            ->filter(fn (CourseOffering $offering) => $offering->effectiveStatus() === OfferingStatus::Finished->value)
-            ->values();
+            ->get();
 
         $offeringIds = $offerings->pluck('id')->all();
+        $progressByOffering = $offeringIds === []
+            ? collect()
+            : DB::table('lesson_progress')
+                ->whereIn('course_offering_id', $offeringIds)
+                ->whereNull('student_id')
+                ->select(['course_offering_id', 'lesson_id'])
+                ->get()
+                ->groupBy('course_offering_id');
+
+        $progressMeta = [];
+        $eligibleOfferings = $offerings->filter(function (CourseOffering $offering) use ($progressByOffering, &$progressMeta): bool {
+            $activeLessonIds = $offering->course?->units
+                ->flatMap(fn ($unit) => $unit->lessons->pluck('id'))
+                ->unique()
+                ->values()
+                ->all() ?? [];
+            $totalLessons = count($activeLessonIds);
+            $completedSet = $progressByOffering->get($offering->id, collect())->pluck('lesson_id')->flip();
+            $completedLessons = count(array_filter($activeLessonIds, fn ($id): bool => $completedSet->has($id)));
+
+            $isCompleted = $totalLessons > 0
+                ? $completedLessons >= $totalLessons
+                : $offering->effectiveStatus() === OfferingStatus::Finished->value;
+
+            $progressMeta[$offering->id] = [
+                'total_lessons' => $totalLessons,
+                'completed_lessons' => $completedLessons,
+            ];
+
+            return $isCompleted;
+        })->values();
+
+        $eligibleIds = $eligibleOfferings->pluck('id')->all();
 
         $latestRequests = VolunteerConstancyRequestModel::query()
             ->with(['submission', 'constancy'])
             ->where('teacher_id', $teacherId)
-            ->whereIn('course_offering_id', $offeringIds)
+            ->whereIn('course_offering_id', $eligibleIds)
             ->orderByDesc('id')
             ->get()
             ->unique('course_offering_id')
             ->keyBy('course_offering_id');
 
-        return $offerings->map(function (CourseOffering $offering) use ($latestRequests): array {
+        return $eligibleOfferings->map(function (CourseOffering $offering) use ($latestRequests, $progressMeta): array {
             /** @var VolunteerConstancyRequestModel|null $request */
             $request = $latestRequests->get($offering->id);
+            $meta = $progressMeta[$offering->id] ?? ['total_lessons' => 0, 'completed_lessons' => 0];
 
             return [
                 'offering_id' => (int) $offering->id,
@@ -119,6 +154,9 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
                 'starts_on' => $offering->starts_on?->toDateString(),
                 'ends_on' => $offering->ends_on?->toDateString(),
                 'effective_status' => $offering->effectiveStatus(),
+                'total_hours' => $this->calculateOfferingTotalHours($offering),
+                'total_lessons' => $meta['total_lessons'],
+                'completed_lessons' => $meta['completed_lessons'],
                 'latest_request' => $request ? [
                     'id' => (int) $request->id,
                     'status' => (string) $request->status,
@@ -128,6 +166,7 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
                     'constancy' => $request->constancy ? [
                         'id' => (int) $request->constancy->id,
                         'code' => (string) $request->constancy->code,
+                        'total_hours' => (float) ($request->constancy->total_hours ?? 0),
                         'issued_at' => $request->constancy->issued_at->toIso8601String(),
                         'download_url' => route('volunteering.constancies.download', ['constancy' => $request->constancy->id], false),
                     ] : null,
@@ -139,13 +178,31 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
     public function getOfferingContextForTeacher(int $courseOfferingId, int $teacherId): ?array
     {
         /** @var CourseOffering|null $offering */
-        $offering = CourseOffering::query()->with(['course', 'teachers'])->find($courseOfferingId);
+        $offering = CourseOffering::query()
+            ->with(['course.units.lessons' => fn ($q) => $q->where('is_archived', false), 'teachers'])
+            ->find($courseOfferingId);
         if (! $offering) {
             return null;
         }
 
         $isAssigned = $offering->teachers->contains('id', $teacherId);
-        $isFinished = $offering->effectiveStatus() === OfferingStatus::Finished->value;
+        $activeLessonIds = $offering->course?->units
+            ->flatMap(fn ($unit) => $unit->lessons->pluck('id'))
+            ->unique()
+            ->values()
+            ->all() ?? [];
+        $totalLessons = count($activeLessonIds);
+        $completedLessons = $totalLessons === 0
+            ? 0
+            : DB::table('lesson_progress')
+                ->where('course_offering_id', $offering->id)
+                ->whereNull('student_id')
+                ->whereIn('lesson_id', $activeLessonIds)
+                ->distinct('lesson_id')
+                ->count('lesson_id');
+        $isFinished = $totalLessons > 0
+            ? $completedLessons >= $totalLessons
+            : $offering->effectiveStatus() === OfferingStatus::Finished->value;
         $hasActiveOrApproved = VolunteerConstancyRequestModel::query()
             ->where('teacher_id', $teacherId)
             ->where('course_offering_id', $courseOfferingId)
@@ -172,10 +229,12 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
     ): VolunteerConstancyRequest {
         return DB::transaction(function () use ($teacherId, $courseOfferingId, $answerSnapshots): VolunteerConstancyRequest {
             $now = now();
+            $currentVersion = $this->currentSurveyVersion();
 
             $submission = SurveySubmissionModel::query()->create([
                 'teacher_id' => $teacherId,
                 'course_offering_id' => $courseOfferingId,
+                'survey_version' => $currentVersion,
                 'submitted_at' => $now,
             ]);
 
@@ -277,10 +336,12 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
                 'group_code' => (string) ($model->offering?->group_code ?? ''),
                 'starts_on' => $model->offering?->starts_on?->toDateString(),
                 'ends_on' => $model->offering?->ends_on?->toDateString(),
+                'total_hours' => $this->calculateOfferingTotalHours($model->offering),
             ],
             'constancy' => $model->constancy ? [
                 'id' => (int) $model->constancy->id,
                 'code' => (string) $model->constancy->code,
+                'total_hours' => (float) ($model->constancy->total_hours ?? 0),
                 'file_url' => (string) $model->constancy->file_url,
                 'issued_at' => $model->constancy->issued_at->toIso8601String(),
             ] : null,
@@ -293,10 +354,11 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
             ->with('answers')
             ->orderByDesc('submitted_at')
             ->orderByDesc('id')
-            ->paginate($perPage, ['id', 'submitted_at'], 'page', max(1, $page));
+            ->paginate($perPage, ['id', 'survey_version', 'submitted_at'], 'page', max(1, $page));
 
         return [
             'data' => $paginator->getCollection()->map(fn (SurveySubmissionModel $submission): array => [
+                'survey_version' => (string) ($submission->survey_version ?: (($submission->submitted_at?->format('dmY') ?? now()->format('dmY')).'-v1')),
                 'submitted_at' => $submission->submitted_at?->toIso8601String() ?? '',
                 'answers' => $submission->answers->map(fn (SurveyAnswerModel $answer): array => [
                     'id' => (int) $answer->id,
@@ -316,12 +378,74 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
         ];
     }
 
+    public function bumpSurveyVersion(): string
+    {
+        return DB::transaction(function (): string {
+            $now = now();
+            $monthKey = $now->format('mY');
+            $maxSeq = (int) (SurveyVersionModel::query()
+                ->where('month_key', $monthKey)
+                ->orderByDesc('sequence')
+                ->lockForUpdate()
+                ->value('sequence') ?? 0);
+            $nextSeq = $maxSeq + 1;
+            $versionCode = sprintf('%s-v%d', $now->format('dmY'), $nextSeq);
+
+            SurveyVersionModel::query()->create([
+                'version_code' => $versionCode,
+                'month_key' => $monthKey,
+                'sequence' => $nextSeq,
+                'created_at' => $now,
+            ]);
+
+            return $versionCode;
+        });
+    }
+
+    public function currentSurveyVersion(): string
+    {
+        $latest = SurveyVersionModel::query()->orderByDesc('id')->value('version_code');
+
+        return is_string($latest) && $latest !== '' ? $latest : $this->bumpSurveyVersion();
+    }
+
+    public function exportAnonymousSurveyResponses(): array
+    {
+        $submissions = SurveySubmissionModel::query()
+            ->with('answers')
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $rows = [];
+        foreach ($submissions as $submission) {
+            $version = (string) ($submission->survey_version ?: (($submission->submitted_at?->format('dmY') ?? now()->format('dmY')).'-v1'));
+            $submittedAt = $submission->submitted_at?->format('Y-m-d H:i:s') ?? '';
+            $submissionCode = 'ENC-'.str_pad((string) $submission->id, 5, '0', STR_PAD_LEFT);
+
+            foreach ($submission->answers as $answer) {
+                $val = $answer->answer_value['value'] ?? '';
+                $answerText = is_array($val) ? implode(', ', $val) : (string) $val;
+
+                $rows[] = [
+                    'submission_code' => $submissionCode,
+                    'survey_version' => $version,
+                    'submitted_at' => $submittedAt,
+                    'question_prompt' => (string) $answer->question_prompt,
+                    'answer_text' => $answerText,
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
     public function approveConstancyRequest(int $requestId, int $reviewerId, ConstancyPdfGenerator $pdfGenerator): VolunteerConstancy
     {
         return DB::transaction(function () use ($requestId, $reviewerId, $pdfGenerator): VolunteerConstancy {
             /** @var VolunteerConstancyRequestModel $requestModel */
             $requestModel = VolunteerConstancyRequestModel::query()
-                ->with(['teacher', 'offering.course'])
+                ->with(['teacher', 'offering.course', 'offering.sessions'])
                 ->lockForUpdate()
                 ->findOrFail($requestId);
 
@@ -331,6 +455,7 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
 
             $issuedAt = now();
             $code = sprintf('VOL-%s-%s', $issuedAt->format('Y'), strtoupper(Str::random(6)));
+            $totalHours = $this->calculateOfferingTotalHours($requestModel->offering);
 
             $fileUrl = $pdfGenerator->generateAndStore([
                 'code' => $code,
@@ -338,6 +463,7 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
                 'course_name' => (string) ($requestModel->offering?->course?->name ?? 'Curso'),
                 'starts_on' => $requestModel->offering?->starts_on?->format('d/m/Y'),
                 'ends_on' => $requestModel->offering?->ends_on?->format('d/m/Y'),
+                'total_hours' => $totalHours,
                 'issued_date' => $issuedAt->format('d/m/Y'),
             ]);
 
@@ -353,6 +479,7 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
                 'teacher_id' => $requestModel->teacher_id,
                 'course_offering_id' => $requestModel->course_offering_id,
                 'code' => $code,
+                'total_hours' => $totalHours,
                 'file_url' => $fileUrl,
                 'issued_at' => $issuedAt,
             ]);
@@ -428,6 +555,31 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
             code: (string) $model->code,
             fileUrl: (string) $model->file_url,
             issuedAt: $model->issued_at->toIso8601String(),
+            totalHours: (float) ($model->total_hours ?? 0),
         );
+    }
+
+    private function calculateOfferingTotalHours(?CourseOffering $offering): float
+    {
+        if ($offering === null) {
+            return 0.0;
+        }
+
+        $offering->loadMissing('sessions');
+        $totalMinutes = 0;
+
+        foreach ($offering->sessions as $session) {
+            if ($session->status === SessionStatus::Cancelled->value) {
+                continue;
+            }
+
+            $start = Carbon::parse((string) $session->starts_at);
+            $end = Carbon::parse((string) $session->ends_at);
+            if ($end->greaterThan($start)) {
+                $totalMinutes += $start->diffInMinutes($end);
+            }
+        }
+
+        return round($totalMinutes / 60, 2);
     }
 }

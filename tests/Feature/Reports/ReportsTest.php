@@ -140,3 +140,37 @@ it('shows only latest assessment results and limits reports to assigned teacher 
     $this->actingAs($teacher)->get("/reports/enrollments?course_id={$otherCourse->id}")
         ->assertNotFound();
 });
+
+it('paginates progress report with a maximum of 10 rows per page by default', function () {
+    $manager = userWithRole(Role::GestorDeCursos);
+    $course = Course::factory()->published()->create();
+
+    for ($i = 1; $i <= 12; $i++) {
+        $studentUser = userWithRole(Role::Estudiante, ['must_change_password' => false]);
+        $student = Student::factory()->create(['user_id' => $studentUser->id]);
+        Enrollment::query()->create([
+            'student_id' => $student->id,
+            'course_id' => $course->id,
+            'status' => EnrollmentStatus::Active,
+            'enrolled_at' => now(),
+        ]);
+    }
+
+    $this->actingAs($manager)
+        ->get('/reports/progress')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Reports/Index')
+            ->has('rows', 10)
+            ->where('meta.page', 1)
+            ->where('meta.last_page', 2)
+            ->where('meta.total', 12));
+
+    $this->actingAs($manager)
+        ->get('/reports/progress?page=2')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Reports/Index')
+            ->has('rows', 2)
+            ->where('meta.page', 2));
+});

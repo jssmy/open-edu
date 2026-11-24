@@ -2,7 +2,6 @@
 import { ref } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
-import Alert from '@/design-system/Alert.vue';
 import Badge from '@/design-system/Badge.vue';
 import Button from '@/design-system/Button.vue';
 import Card from '@/design-system/Card.vue';
@@ -25,8 +24,9 @@ interface RequestDetail {
         group_code: string;
         starts_on: string | null;
         ends_on: string | null;
+        total_hours?: number;
     };
-    constancy: { id: number; code: string; file_url: string; issued_at: string } | null;
+    constancy: { id: number; code: string; total_hours?: number; file_url: string; issued_at: string } | null;
 }
 
 const props = defineProps<{
@@ -116,76 +116,73 @@ function submitReject(): void {
                 </Badge>
             </div>
 
-            <div class="grid gap-6 lg:grid-cols-3">
-                <Card class="p-6 space-y-3">
-                    <h2 class="text-base font-semibold">Datos del Curso y Docente</h2>
-                    <dl class="space-y-2 text-sm">
-                        <div>
-                            <dt class="text-text-muted">Docente voluntario</dt>
-                            <dd class="font-medium">{{ requestDetail.teacher.name }}</dd>
-                            <dd class="text-xs text-text-muted">{{ requestDetail.teacher.email }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-text-muted">Curso dictado</dt>
-                            <dd class="font-medium">
-                                {{ requestDetail.offering.course_name }} ({{ requestDetail.offering.group_code }})
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-text-muted">Período programado</dt>
-                            <dd>
-                                {{ requestDetail.offering.starts_on ?? '—' }} al
-                                {{ requestDetail.offering.ends_on ?? '—' }}
-                            </dd>
-                        </div>
-                    </dl>
+            <Card class="w-full p-5 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                    <h2 class="text-base font-semibold text-text">Resumen de la Solicitud</h2>
+                    <span class="text-xs text-text-muted">
+                        Enviada el {{ new Date(requestDetail.submitted_at).toLocaleDateString('es-PE') }}
+                    </span>
+                </div>
 
-                    <div v-if="requestDetail.status === 'pending'" class="flex flex-col gap-2 pt-3">
-                        <Button :disabled="approving" @click="approveRequest">
-                            {{ approving ? 'Emitiendo...' : 'Aprobar y emitir constancia' }}
-                        </Button>
-                        <Button variant="danger" @click="rejectModalOpen = true">Rechazar solicitud</Button>
+                <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+                    <div class="rounded-control bg-surface/60 p-3">
+                        <dt class="text-xs text-text-muted">Docente voluntario</dt>
+                        <dd class="mt-1 font-medium text-text">{{ requestDetail.teacher.name }}</dd>
+                        <dd class="text-xs text-text-muted truncate">{{ requestDetail.teacher.email }}</dd>
                     </div>
+                    <div class="rounded-control bg-surface/60 p-3">
+                        <dt class="text-xs text-text-muted">Curso dictado</dt>
+                        <dd class="mt-1 font-medium text-text">{{ requestDetail.offering.course_name }}</dd>
+                        <dd class="text-xs text-text-muted">Grupo {{ requestDetail.offering.group_code }}</dd>
+                    </div>
+                    <div class="rounded-control bg-surface/60 p-3">
+                        <dt class="text-xs text-text-muted">Período programado</dt>
+                        <dd class="mt-1 font-medium text-text">
+                            {{ requestDetail.offering.starts_on ?? '—' }} al {{ requestDetail.offering.ends_on ?? '—' }}
+                        </dd>
+                    </div>
+                    <div class="rounded-control bg-surface/60 p-3">
+                        <dt class="text-xs text-text-muted">Horas dictadas</dt>
+                        <dd class="mt-1 text-base font-semibold text-primary">
+                            {{ requestDetail.constancy?.total_hours ?? requestDetail.offering.total_hours ?? 0 }} horas
+                        </dd>
+                    </div>
+                </dl>
 
-                    <div
-                        v-else-if="requestDetail.status === 'approved' && requestDetail.constancy"
-                        class="space-y-2 rounded-control border border-border bg-surface p-3 text-sm"
-                    >
+                <div
+                    v-if="requestDetail.status === 'pending'"
+                    class="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4"
+                >
+                    <Button variant="danger" @click="rejectModalOpen = true">Rechazar solicitud</Button>
+                    <Button :disabled="approving" @click="approveRequest">
+                        {{ approving ? 'Emitiendo...' : 'Aprobar y emitir constancia' }}
+                    </Button>
+                </div>
+
+                <div
+                    v-else-if="requestDetail.status === 'approved' && requestDetail.constancy"
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-surface/60 p-3.5 text-sm"
+                >
+                    <div>
                         <p class="font-medium text-success">Constancia emitida</p>
                         <p class="text-xs text-text-muted">Código: {{ requestDetail.constancy.code }}</p>
-                        <a
-                            :href="`/volunteering/constancies/${requestDetail.constancy.id}/download`"
-                            class="inline-flex w-full items-center justify-center rounded-control bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-95"
-                        >
-                            Descargar Constancia PDF
-                        </a>
                     </div>
-
-                    <div
-                        v-else-if="requestDetail.status === 'rejected'"
-                        class="space-y-1 rounded-control border border-danger/30 bg-danger-soft p-3 text-sm"
+                    <a
+                        :href="`/volunteering/constancies/${requestDetail.constancy.id}/download`"
+                        class="inline-flex items-center justify-center rounded-control bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-95"
                     >
-                        <p class="font-medium text-danger">Motivo de rechazo</p>
-                        <p class="text-text">{{ requestDetail.rejection_reason }}</p>
-                    </div>
-                </Card>
+                        Descargar Constancia PDF
+                    </a>
+                </div>
 
-                <Card class="lg:col-span-2 p-6 space-y-4">
-                    <h2 class="text-base font-semibold">Encuesta de Experiencia ONG</h2>
-                    <Alert variant="info" title="Encuesta anónima">
-                        Las respuestas de la encuesta sobre la ONG son anónimas y no se muestran vinculadas a la
-                        identidad del docente ni influyen en la aprobación de la constancia.
-                    </Alert>
-                    <div>
-                        <Link
-                            href="/admin/volunteering/responses"
-                            class="text-sm font-medium text-primary hover:underline"
-                        >
-                            Ver respuestas anónimas de la encuesta ONG →
-                        </Link>
-                    </div>
-                </Card>
-            </div>
+                <div
+                    v-else-if="requestDetail.status === 'rejected'"
+                    class="space-y-1 rounded-control border border-danger/30 bg-danger-soft p-3.5 text-sm"
+                >
+                    <p class="font-medium text-danger">Motivo de rechazo</p>
+                    <p class="text-text">{{ requestDetail.rejection_reason }}</p>
+                </div>
+            </Card>
         </div>
 
         <Modal :open="rejectModalOpen" title="Rechazar solicitud de constancia" @close="rejectModalOpen = false">

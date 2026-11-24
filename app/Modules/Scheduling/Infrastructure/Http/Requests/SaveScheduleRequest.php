@@ -66,10 +66,16 @@ class SaveScheduleRequest extends FormRequest
             }
         }
 
+        $sessionDates = collect($normalizedSessions)
+            ->pluck('session_date')
+            ->filter(fn ($d): bool => is_string($d) && $d !== '')
+            ->sort()
+            ->values();
+
         $this->merge([
             'group_code' => $rawGroupCode,
-            'starts_on' => $this->input('starts_on', now()->toDateString()),
-            'ends_on' => $this->input('ends_on', now()->addMonths(3)->toDateString()),
+            'starts_on' => $sessionDates->first() ?? $this->input('starts_on', now()->toDateString()),
+            'ends_on' => $sessionDates->last() ?? $this->input('ends_on', now()->toDateString()),
             'status' => $this->input('status', OfferingStatus::Published->value),
             'teacher_ids' => is_array($teacherIds) ? array_values(array_unique(array_map('intval', $teacherIds))) : [],
             'sessions' => $normalizedSessions,

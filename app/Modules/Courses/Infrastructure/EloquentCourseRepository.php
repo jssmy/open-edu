@@ -19,7 +19,7 @@ final class EloquentCourseRepository implements CourseRepository
     public function createCourse(array $attributes): int
     {
         $payload = [
-            'issues_certificate' => true,
+            'issues_certificate' => false,
             'target_role' => 'estudiante',
             ...$attributes,
         ];
@@ -29,6 +29,11 @@ final class EloquentCourseRepository implements CourseRepository
 
     public function updateCourse(int $courseId, int $expectedVersion, array $attributes): void
     {
+        $course = Course::query()->findOrFail($courseId);
+        if ($course->status === CourseStatus::Published->value) {
+            throw new DomainException('Un curso publicado no puede editarse.', 'course');
+        }
+
         $updated = Course::query()
             ->whereKey($courseId)
             ->where('lock_version', $expectedVersion)

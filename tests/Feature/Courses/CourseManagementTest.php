@@ -1,6 +1,9 @@
 <?php
 
+use App\Modules\Assessments\Infrastructure\Models\Assessment;
 use App\Modules\Courses\Infrastructure\Models\Course;
+use App\Modules\Courses\Infrastructure\Models\Lesson;
+use App\Modules\Courses\Infrastructure\Models\Unit;
 use App\Modules\Identity\Domain\Role;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -199,4 +202,56 @@ it('keeps the cover file of a soft-deleted course but stops serving it', functio
 
     Storage::disk('local')->assertExists($course->cover_path);
     $this->actingAs($manager)->get("/courses/{$course->id}/cover")->assertNotFound();
+});
+
+it('duplicates an existing course with a distinct name and copies its units, lessons, and assessments into draft', function () {
+    $manager = userWithRole(Role::GestorDeCursos);
+    $source = Course::factory()->published()->create([
+        'name' => 'Curso Original de Arte',
+        'target_role' => 'estudiante',
+        'issues_certificate' => true,
+    ]);
+    $unit = Unit::factory()->create([
+        'course_id' => $source->id,
+        'title' => 'Unidad 1',
+        'position' => 1,
+    ]);
+    Lesson::factory()->for($unit)->create([
+        'title' => 'Lección 1',
+        'position' => 1,
+    ]);
+    $assessment = Assessment::query()->create([
+        'course_id' => $source->id,
+        'title' => 'Examen 1',
+        'max_attempts' => 2,
+        'passing_score' => 10,
+        'total_score' => 20,
+        'is_published' => true,
+    ]);
+    $question = $assessment->questions()->create([
+        'statement' => '¿Color primario?',
+        'type' => 'single_choice',
+        'points' => 20,
+        'position' => 1,
+    ]);
+    $question->choices()->create(['text' => 'Azul', 'is_correct' => true]);
+
+    // No permite copiar con el mismo nombre
+    $this->actingAs($manager)
+        ->post("/courses/{$source->id}/copy", ['name' => 'Curso Original de Arte'])
+        ->assertSessionHasErrors('name');
+
+    // Copia con nombre distinto
+    $this->actingAs($manager)
+        ->post("/courses/{$source->id}/copy", ['name' => 'Curso Original de Arte (Edición 2)'])
+        ->assertRedirect();
+
+    $copy = Course::query()->where('name', 'Curso Original de Arte (Edición 2)')->firstOrFail();
+    expect($copy->status)->toBe('draft')
+        ->and($copy->issues_certificate)->toBeTrue()
+        ->and($copy->units()->count())->toBe(1)
+        ->and($copy->units()->firstOrFail()->lessons()->count())->toBe(1)
+        ->and($copy->assessments()->count())->toBe(1)
+        ->and($copy->assessments()->firstOrFail()->is_published)->toBeFalse()
+        ->and($copy->assessments()->firstOrFail()->questions()->count())->toBe(1);
 });
