@@ -166,7 +166,7 @@ class CourseController extends Controller
         $user = $request->user();
         $roleName = $course->effectiveRoleName();
 
-        if ($roleName === 'estudiante' || ! $user->hasRole($roleName)) {
+        if ($course->status !== CourseStatus::Published->value || $roleName === 'estudiante' || ! $user->hasRole($roleName)) {
             abort(403, 'No tienes permisos para inscribirte directamente en este curso.');
         }
 

@@ -29,6 +29,7 @@ vi.mock('@inertiajs/vue3', () => ({
 describe('AppLayout', () => {
     beforeEach(() => {
         page.url = '/courses/42';
+        page.props.auth.roles = ['docente'];
         page.props.auth.permissions = ['courses.view', 'study'];
         post.mockClear();
     });
@@ -37,8 +38,19 @@ describe('AppLayout', () => {
         const wrapper = mount(AppLayout, { slots: { default: '<h1>Contenido</h1>' } });
 
         expect(wrapper.find('a[href="/courses"]').attributes('aria-current')).toBe('page');
+        expect(wrapper.find('a[href="/courses"]').text()).toContain('Mi aprendizaje');
         expect(wrapper.find('a[href="/my/classes"]').exists()).toBe(true);
         expect(wrapper.find('a[href="/users"]').exists()).toBe(false);
+    });
+
+    it('muestra "Cursos" en lugar de "Mi aprendizaje" cuando el usuario gestiona cursos', () => {
+        page.props.auth.roles = ['administrador'];
+        page.props.auth.permissions = ['courses.view', 'courses.manage'];
+
+        const wrapper = mount(AppLayout);
+
+        expect(wrapper.find('a[href="/courses"]').text()).toContain('Cursos');
+        expect(wrapper.find('a[href="/courses"]').text()).not.toContain('Mi aprendizaje');
     });
 
     it('abre y cierra la navegación móvil', async () => {

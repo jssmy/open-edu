@@ -42,6 +42,7 @@ describe('Dashboard', () => {
         expect(wrapper.text()).toContain('docente');
         expect(wrapper.text()).toContain('6 herramientas activas');
         expect(wrapper.find('a[href="/courses"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/courses"]').text()).toContain('Mi aprendizaje');
         expect(wrapper.find('a[href="/my/classes"]').exists()).toBe(true);
         expect(wrapper.find('a[href="/my/progress"]').exists()).toBe(true);
         expect(wrapper.find('a[href="/my/results"]').exists()).toBe(true);

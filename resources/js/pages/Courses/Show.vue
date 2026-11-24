@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import type { SharedProps } from '@/types';
 import AppLayout from '@/layouts/AppLayout.vue';
 import Badge from '@/design-system/Badge.vue';
 import IconButton from '@/design-system/IconButton.vue';
@@ -80,6 +81,12 @@ async function deleteCourse() {
         removeCourse(props.course.id);
     }
 }
+const page = usePage<SharedProps>();
+const isTeacherProfile = computed(
+    () =>
+        (page.props.auth?.roles ?? []).includes('docente') &&
+        !(page.props.auth?.permissions ?? []).includes('courses.manage'),
+);
 </script>
 
 <template>
@@ -89,7 +96,9 @@ async function deleteCourse() {
             <div class="h-2 bg-gradient-to-r from-primary via-primary to-secondary" />
             <div class="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
                 <div class="min-w-0 flex-1 basis-72">
-                    <Link href="/courses" class="text-sm text-text-muted hover:text-primary">← Cursos</Link>
+                    <Link href="/courses" class="text-sm text-text-muted hover:text-primary">
+                        ← {{ isTeacherProfile ? 'Mi aprendizaje' : 'Cursos' }}
+                    </Link>
                     <div class="mt-2 flex flex-wrap items-center gap-2">
                         <h1 class="text-2xl font-semibold tracking-tight">{{ course.name }}</h1>
                         <Badge :variant="statusVariant(course.status)">{{

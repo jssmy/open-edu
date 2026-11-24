@@ -209,11 +209,19 @@ const allShortcuts: ShortcutItem[] = [
     },
 ];
 
+const isTeacherProfile = computed(
+    () => roles.value.includes('docente') && !permissions.value.includes('courses.manage'),
+);
+
 const shortcuts = computed(() =>
     allShortcuts
         .filter((shortcut) => permissions.value.includes(shortcut.permission))
         .map((shortcut, index) => ({
             ...shortcut,
+            label:
+                shortcut.href === '/courses' && isTeacherProfile.value
+                    ? 'Mi aprendizaje'
+                    : shortcut.label,
             number: String(index + 1).padStart(2, '0'),
             styles: themeStyles[shortcut.theme],
         })),

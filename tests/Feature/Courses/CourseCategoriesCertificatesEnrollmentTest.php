@@ -72,6 +72,16 @@ it('teacher sees published courses for docente role in /courses and can self-enr
         'name' => 'Metodología Activa Docente',
         'target_role' => 'docente',
     ]);
+    $draftTeacherCourse = Course::factory()->create([
+        'name' => 'Curso Borrador Docente',
+        'target_role' => 'docente',
+        'status' => 'draft',
+    ]);
+    $deactivatedTeacherCourse = Course::factory()->create([
+        'name' => 'Curso Desactivado Docente',
+        'target_role' => 'docente',
+        'status' => 'deactivated',
+    ]);
     $studentCourse = Course::factory()->published()->create([
         'name' => 'Matemática Básica',
         'target_role' => 'estudiante',
@@ -92,7 +102,13 @@ it('teacher sees published courses for docente role in /courses and can self-enr
 
     expect(Enrollment::query()->where('user_id', $teacher->id)->where('course_id', $teacherCourse->id)->exists())->toBeTrue();
 
-    // Teacher cannot self-enroll in an estudiante course
+    // Teacher cannot self-enroll in draft, deactivated, or estudiante courses
+    $this->actingAs($teacher)
+        ->post("/courses/{$draftTeacherCourse->id}/enroll")
+        ->assertForbidden();
+    $this->actingAs($teacher)
+        ->post("/courses/{$deactivatedTeacherCourse->id}/enroll")
+        ->assertForbidden();
     $this->actingAs($teacher)
         ->post("/courses/{$studentCourse->id}/enroll")
         ->assertForbidden();

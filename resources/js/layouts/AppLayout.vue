@@ -7,6 +7,10 @@ import AlertDialogHost from '@/components/AlertDialogHost.vue';
 
 const page = usePage<SharedProps>();
 const permissions = computed(() => page.props.auth?.permissions ?? []);
+const roles = computed(() => page.props.auth?.roles ?? []);
+const isTeacherProfile = computed(
+    () => roles.value.includes('docente') && !permissions.value.includes('courses.manage'),
+);
 const isNavigationOpen = ref(false);
 const profileMenu = ref<{ open: boolean } | null>(null);
 
@@ -30,8 +34,10 @@ const navigationGroups = computed(() => {
         },
         {
             href: '/courses',
-            label: 'Cursos',
-            description: 'Consulta la oferta académica',
+            label: isTeacherProfile.value ? 'Mi aprendizaje' : 'Cursos',
+            description: isTeacherProfile.value
+                ? 'Explora cursos disponibles para tu rol y continúa tu aprendizaje'
+                : 'Consulta la oferta académica',
             icon: 'courses',
             permission: 'courses.view',
             matches: ['/courses'],

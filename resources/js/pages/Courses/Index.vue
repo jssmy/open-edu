@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import type { SharedProps } from '@/types';
 import AppLayout from '@/layouts/AppLayout.vue';
 import CourseCard from '@/components/courses/CourseCard.vue';
 import Badge from '@/design-system/Badge.vue';
@@ -78,6 +79,18 @@ const roleFilterOptions = computed(() => [
     ...props.roles,
 ]);
 
+const page = usePage<SharedProps>();
+const isTeacherProfile = computed(
+    () => (page.props.auth?.roles ?? []).includes('docente') && !props.canManageCourses,
+);
+const pageTitle = computed(() => {
+    if (isTeacherProfile.value) {
+        return 'Mi aprendizaje';
+    }
+
+    return props.isRoleCatalogView ? 'Cursos disponibles' : 'Cursos';
+});
+
 const enrollingCourseId = ref<number | null>(null);
 
 function selfEnroll(courseId: number): void {
@@ -100,12 +113,12 @@ function selfEnroll(courseId: number): void {
 </script>
 
 <template>
-    <Head title="Cursos" />
+    <Head :title="pageTitle" />
     <AppLayout>
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1 class="text-xl font-semibold">
-                    {{ isRoleCatalogView ? 'Cursos disponibles' : 'Cursos' }}
+                    {{ pageTitle }}
                 </h1>
                 <p v-if="isRoleCatalogView" class="mt-0.5 text-sm text-text-muted">
                     Explora los cursos disponibles para tu rol, inscríbete en un clic y avanza a tu propio ritmo.
