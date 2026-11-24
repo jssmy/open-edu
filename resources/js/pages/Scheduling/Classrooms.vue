@@ -18,7 +18,6 @@ import { useListFilters } from '@/services/listFilters';
 interface ClassroomRow {
     id: number;
     name: string;
-    capacity: number | null;
     is_active: boolean;
 }
 
@@ -49,7 +48,6 @@ const statusOptions = [
 
 const columns = [
     { key: 'name', label: 'Aula' },
-    { key: 'capacity', label: 'Capacidad' },
     { key: 'is_active', label: 'Estado' },
     { key: 'actions', label: 'Acciones' },
 ];
@@ -58,7 +56,6 @@ const modalOpen = ref(false);
 const editingId = ref<number | null>(null);
 const form = useForm({
     name: '',
-    capacity: '',
     is_active: true,
 });
 
@@ -73,7 +70,6 @@ function openEdit(row: ClassroomRow): void {
     editingId.value = row.id;
     form.clearErrors();
     form.name = row.name;
-    form.capacity = row.capacity ? String(row.capacity) : '';
     form.is_active = row.is_active;
     modalOpen.value = true;
 }
@@ -81,7 +77,6 @@ function openEdit(row: ClassroomRow): void {
 function saveClassroom(): void {
     const payload = {
         name: form.name,
-        capacity: form.capacity ? Number(form.capacity) : null,
         is_active: form.is_active,
     };
     const url = editingId.value
@@ -141,7 +136,6 @@ async function confirmDelete(row: ClassroomRow): Promise<void> {
             <template #cell-name="{ row }">
                 <span class="font-semibold">{{ row.name }}</span>
             </template>
-            <template #cell-capacity="{ row }">{{ row.capacity ?? '—' }}</template>
             <template #cell-is_active="{ row }">
                 <Badge :variant="row.is_active ? 'success' : 'neutral'">
                     {{ row.is_active ? 'Activa' : 'Inactiva' }}
@@ -193,14 +187,6 @@ async function confirmDelete(row: ClassroomRow): Promise<void> {
             <form class="flex flex-col gap-3" @submit.prevent="saveClassroom">
                 <FormField id="classroom-name" label="Nombre del aula" :error="form.errors.name">
                     <Input id="classroom-name" v-model="form.name" :error="form.errors.name" />
-                </FormField>
-                <FormField id="classroom-capacity" label="Capacidad (opcional)" :error="form.errors.capacity">
-                    <Input
-                        id="classroom-capacity"
-                        v-model="form.capacity"
-                        type="number"
-                        :error="form.errors.capacity"
-                    />
                 </FormField>
                 <div class="flex items-center justify-end gap-2 pt-2">
                     <Button type="button" variant="secondary" @click="modalOpen = false">

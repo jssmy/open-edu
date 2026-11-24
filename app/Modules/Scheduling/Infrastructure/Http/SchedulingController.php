@@ -45,16 +45,8 @@ class SchedulingController extends Controller
         $teachers = User::role('docente')->where('is_active', true)->orderBy('name')->get(['id', 'name'])->all();
 
         $courseId = $request->integer('course') ?: null;
-        if ($request->has('teacher')) {
-            $teacherId = $request->input('teacher') === '' || $request->input('teacher') === null
-                ? null
-                : $request->integer('teacher');
-            $teacherParam = $teacherId ? (string) $teacherId : '';
-        } else {
-            // Default to the first available active teacher if present
-            $teacherId = ! empty($teachers) ? (int) $teachers[0]['id'] : null;
-            $teacherParam = $teacherId ? (string) $teacherId : '';
-        }
+        $teacherId = $request->filled('teacher') ? $request->integer('teacher') : null;
+        $teacherParam = $teacherId ? (string) $teacherId : '';
 
         $classroomId = $request->integer('classroom') ?: null;
         $statusFilter = trim($request->string('status')->toString());
@@ -67,7 +59,7 @@ class SchedulingController extends Controller
                 'course:id,name',
                 'teachers:id,name',
                 'sessions.teacher:id,name',
-                'sessions.classroom:id,name,capacity',
+                'sessions.classroom:id,name',
             ])
             ->withCount(['enrollments as enrolled_count' => fn ($q) => $q->where('status', 'active')])
             ->when($courseId !== null, fn ($q) => $q->where('course_id', $courseId))
@@ -117,7 +109,7 @@ class SchedulingController extends Controller
             ],
             'courses' => $courses,
             'teachers' => $teachers,
-            'classrooms' => Classroom::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'capacity'])->all(),
+            'classrooms' => Classroom::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])->all(),
             'pendingCount' => $pendingCount,
         ]);
     }
@@ -166,7 +158,7 @@ class SchedulingController extends Controller
             ],
             'filters' => ['q' => $term],
             'teachers' => User::role('docente')->where('is_active', true)->orderBy('name')->get(['id', 'name'])->all(),
-            'classrooms' => Classroom::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'capacity'])->all(),
+            'classrooms' => Classroom::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])->all(),
         ]);
     }
 
@@ -187,7 +179,7 @@ class SchedulingController extends Controller
                 'teachers:id,name',
                 'sessions' => fn ($s) => $s->where('teacher_id', $teacherId)->orderBy('session_date')->orderBy('starts_at'),
                 'sessions.teacher:id,name',
-                'sessions.classroom:id,name,capacity',
+                'sessions.classroom:id,name',
             ])
             ->withCount(['enrollments as enrolled_count' => fn ($q) => $q->where('status', 'active')])
             ->orderByDesc('id')

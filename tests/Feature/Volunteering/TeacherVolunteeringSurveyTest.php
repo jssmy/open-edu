@@ -44,7 +44,22 @@ it('permite al docente responder la encuesta de un curso programado finalizado y
                 $q1->id => 'Muy buena experiencia con la organización.',
             ],
         ])
-        ->assertRedirect('/teacher/volunteering');
+        ->assertRedirect('/teacher/volunteering')
+        ->assertSessionHas('survey_notice', true);
+
+    $this->actingAs($teacher)
+        ->get('/teacher/volunteering')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Teacher/Volunteering/Index')
+            ->where('flash.survey_notice', true));
+
+    $this->actingAs($teacher)
+        ->get('/teacher/volunteering')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Teacher/Volunteering/Index')
+            ->where('flash.survey_notice', false));
 
     expect(VolunteerConstancyRequestModel::query()->count())->toBe(1);
 

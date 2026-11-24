@@ -92,7 +92,8 @@ class TeacherVolunteeringController extends Controller
         }
 
         return redirect()->route('teacher.volunteering.index')
-            ->with('success', 'Encuesta enviada correctamente. Tu solicitud de constancia de voluntariado ha sido registrada.');
+            ->with('success', 'Encuesta enviada correctamente. Tu solicitud de constancia de voluntariado ha sido registrada.')
+            ->with('survey_notice', true);
     }
 
     public function download(int $constancy, Request $request, VolunteeringRepository $repository): BinaryFileResponse

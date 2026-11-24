@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
+import Alert from '@/design-system/Alert.vue';
 import Badge from '@/design-system/Badge.vue';
 import Button from '@/design-system/Button.vue';
 import Card from '@/design-system/Card.vue';
@@ -9,16 +10,6 @@ import FormField from '@/design-system/FormField.vue';
 import Modal from '@/design-system/Modal.vue';
 import Textarea from '@/design-system/Textarea.vue';
 import { requestAlertDialog } from '@/composables/useAlertDialog';
-
-interface AnswerSnapshot {
-    id: number;
-    survey_question_id: number | null;
-    question_prompt: string;
-    question_type: string;
-    question_options: string[] | null;
-    question_is_required: boolean;
-    answer_value: string | number | string[];
-}
 
 interface RequestDetail {
     id: number;
@@ -35,7 +26,6 @@ interface RequestDetail {
         starts_on: string | null;
         ends_on: string | null;
     };
-    answers: AnswerSnapshot[];
     constancy: { id: number; code: string; file_url: string; issued_at: string } | null;
 }
 
@@ -65,16 +55,6 @@ function statusVariant(status: string): 'warning' | 'success' | 'danger' | 'neut
     if (status === 'approved') return 'success';
     if (status === 'rejected') return 'danger';
     return 'neutral';
-}
-
-function formatAnswer(answer: AnswerSnapshot): string {
-    if (Array.isArray(answer.answer_value)) {
-        return answer.answer_value.join(', ');
-    }
-    if (answer.question_type === 'rating') {
-        return `${answer.answer_value} / 5`;
-    }
-    return String(answer.answer_value || '—');
 }
 
 async function approveRequest(): Promise<void> {
@@ -190,26 +170,19 @@ function submitReject(): void {
                     </div>
                 </Card>
 
-                <Card class="lg:col-span-2 p-6">
-                    <h2 class="text-base font-semibold">Respuestas de la Encuesta ONG (Copia Histórica)</h2>
-                    <p class="mt-1 text-xs text-text-muted">
-                        Las preguntas mostradas corresponden exactamente a la versión vigente cuando el docente envió la
-                        encuesta.
-                    </p>
-
-                    <div class="mt-4 space-y-4">
-                        <div
-                            v-for="(ans, idx) in requestDetail.answers"
-                            :key="ans.id"
-                            class="rounded-card border border-border bg-surface/40 p-4"
+                <Card class="lg:col-span-2 p-6 space-y-4">
+                    <h2 class="text-base font-semibold">Encuesta de Experiencia ONG</h2>
+                    <Alert variant="info" title="Encuesta anónima">
+                        Las respuestas de la encuesta sobre la ONG son anónimas y no se muestran vinculadas a la
+                        identidad del docente ni influyen en la aprobación de la constancia.
+                    </Alert>
+                    <div>
+                        <Link
+                            href="/admin/volunteering/responses"
+                            class="text-sm font-medium text-primary hover:underline"
                         >
-                            <p class="text-sm font-medium text-text">
-                                {{ idx + 1 }}. {{ ans.question_prompt }}
-                            </p>
-                            <p class="mt-2 text-sm text-primary font-medium">
-                                {{ formatAnswer(ans) }}
-                            </p>
-                        </div>
+                            Ver respuestas anónimas de la encuesta ONG →
+                        </Link>
                     </div>
                 </Card>
             </div>

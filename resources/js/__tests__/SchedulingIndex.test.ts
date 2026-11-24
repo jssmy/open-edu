@@ -13,8 +13,8 @@ vi.mock('@/layouts/AppLayout.vue', () => ({
 vi.mock('@/design-system/ScheduleCalendar.vue', () => ({
     default: {
         name: 'ScheduleCalendar',
-        props: ['blocks', 'editable'],
-        template: '<div data-testid="schedule-calendar"></div>',
+        props: ['blocks', 'editable', 'colorBy'],
+        template: '<div data-testid="schedule-calendar" :data-color-by="colorBy"></div>',
     },
 }));
 
@@ -41,7 +41,7 @@ describe('Scheduling Index Page', () => {
         filters: {
             q: '',
             course: '',
-            teacher: '10',
+            teacher: '',
             classroom: '',
             status: '',
         },
@@ -50,11 +50,11 @@ describe('Scheduling Index Page', () => {
             { id: 10, name: 'Profesor Jirafales' },
             { id: 20, name: 'Doña Florinda' },
         ],
-        classrooms: [{ id: 1, name: 'Aula 101', capacity: 30 }],
+        classrooms: [{ id: 1, name: 'Aula 101' }],
         pendingCount: 0,
     };
 
-    it('renders the top teacher selector and table filters separately', () => {
+    it('removes the top teacher banner, defaults to all teachers, and places teacher filter in the filter bar', () => {
         const wrapper = mount(SchedulingIndex, {
             props: mockProps,
             global: {
@@ -64,16 +64,27 @@ describe('Scheduling Index Page', () => {
             },
         });
 
-        // The top teacher selection section should exist
-        expect(wrapper.text()).toContain('Gestión por docente');
-        expect(wrapper.find('#schedule-teacher-select').exists()).toBe(true);
+        // The top teacher banner and its select must NOT exist
+        expect(wrapper.text()).not.toContain('Gestión por docente');
+        expect(wrapper.find('#schedule-teacher-select').exists()).toBe(false);
 
-        // The table section header and table search form should exist
+        // The "Nueva programación" trigger and teacher-colored calendar must exist
+        expect(wrapper.text()).toContain('Nueva programación');
+        expect(wrapper.get('[data-testid="schedule-calendar"]').attributes('data-color-by')).toBe('teacher');
+
+        // The filter bar should include the teacher filter alongside course, classroom, status
         expect(wrapper.text()).toContain('Listado de ofertas y grupos programados');
         expect(wrapper.find('#filter-q').exists()).toBe(true);
         expect(wrapper.find('#filter-course').exists()).toBe(true);
+        expect(wrapper.find('#filter-teacher').exists()).toBe(true);
         expect(wrapper.find('#filter-classroom').exists()).toBe(true);
         expect(wrapper.find('#filter-status').exists()).toBe(true);
+
+        // The table and pagination appear before the calendar in the DOM
+        const html = wrapper.html();
+        expect(html.indexOf('Listado de ofertas y grupos programados')).toBeLessThan(
+            html.indexOf('data-testid="schedule-calendar"'),
+        );
     });
 });
 

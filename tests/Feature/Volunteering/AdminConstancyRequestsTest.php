@@ -56,7 +56,22 @@ it('permite al administrador revisar snapshots, aprobar y emitir constancia PDF 
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Admin/Volunteering/ConstancyRequestDetail')
-            ->where('requestDetail.answers.0.question_prompt', '¿Recomendarías ser voluntario?'));
+            ->missing('requestDetail.answers'));
+
+    $this->actingAs($admin)
+        ->get('/admin/volunteering/responses')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Admin/Volunteering/SurveyResponses')
+            ->has('submissions', 1)
+            ->where('submissions.0.answers.0.question_prompt', '¿Recomendarías ser voluntario?')
+            ->where('submissions.0.answers.0.answer_value', 'Sí')
+            ->missing('submissions.0.teacher_id')
+            ->missing('submissions.0.teacher'));
+
+    $this->actingAs($teacher)
+        ->get('/admin/volunteering/responses')
+        ->assertForbidden();
 
     $this->actingAs($admin)
         ->post("/admin/volunteering/requests/{$requestModel->id}/approve")

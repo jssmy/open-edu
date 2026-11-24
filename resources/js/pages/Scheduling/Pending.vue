@@ -34,7 +34,7 @@ interface PageMeta {
 const props = defineProps<{
     pending: { data: PendingRow[]; meta: PageMeta };
     filters: { q: string };
-    classrooms: { id: number; name: string; capacity?: number | null }[];
+    classrooms: { id: number; name: string }[];
 }>();
 
 const { filters, goToPage, reset } = useListFilters('/scheduling/pending', {

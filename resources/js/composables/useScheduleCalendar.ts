@@ -45,7 +45,30 @@ const COURSE_COLOR_PALETTE: ReadonlyArray<{ backgroundColor: string; borderColor
     { backgroundColor: '#15803d', borderColor: '#166534' }, // Green
 ];
 
-const TEACHER_COLOR_PALETTE = COURSE_COLOR_PALETTE;
+const TEACHER_COLOR_PALETTE: ReadonlyArray<{ backgroundColor: string; borderColor: string }> = [
+    ...COURSE_COLOR_PALETTE,
+    { backgroundColor: '#0f766e', borderColor: '#115e59' }, // Teal
+    { backgroundColor: '#6b21a8', borderColor: '#581c87' }, // Purple
+];
+
+const NEUTRAL_TEACHER_COLOR = { backgroundColor: '#475569', borderColor: '#334155' };
+
+function teacherPaletteColor(teacherId?: number, teacherName?: string): { backgroundColor: string; borderColor: string } {
+    if (teacherId && teacherId > 0) {
+        return TEACHER_COLOR_PALETTE[Math.abs(teacherId) % TEACHER_COLOR_PALETTE.length];
+    }
+
+    const normalized = (teacherName ?? '').trim();
+    if (normalized === '' || normalized === 'Sin docente') {
+        return NEUTRAL_TEACHER_COLOR;
+    }
+
+    let hash = 0;
+    for (let i = 0; i < normalized.length; i += 1) {
+        hash = (hash * 31 + normalized.charCodeAt(i)) >>> 0;
+    }
+    return TEACHER_COLOR_PALETTE[hash % TEACHER_COLOR_PALETTE.length];
+}
 
 export interface CalendarSelection {
     dayOfWeek: number;
@@ -88,7 +111,11 @@ export function formatIsoDate(date: Date): string {
     return `${year}-${month}-${day}`;
 }
 
-export function useScheduleCalendar(blocks: () => CalendarScheduleBlock[], editable = true) {
+export function useScheduleCalendar(
+    blocks: () => CalendarScheduleBlock[],
+    editable = true,
+    colorBy: 'course' | 'teacher' = 'course',
+) {
     const currentView = ref<'timeGridWeek' | 'timeGridDay' | 'dayGridMonth'>('timeGridWeek');
 
     const courseColorMap = computed(() => {
@@ -108,9 +135,25 @@ export function useScheduleCalendar(blocks: () => CalendarScheduleBlock[], edita
         return map;
     });
 
-    const teacherColorMap = computed(() => courseColorMap.value);
+    const teacherColorMap = computed(() => {
+        const map = new Map<string, TeacherColorLegendItem>();
+        for (const block of blocks()) {
+            const teacherDisplay = block.teacherName || 'Sin docente';
+            const key = block.teacherId ? `id:${block.teacherId}` : `name:${teacherDisplay}`;
+            if (!map.has(key)) {
+                const paletteColor = teacherPaletteColor(block.teacherId, teacherDisplay);
+                map.set(key, {
+                    key,
+                    courseName: teacherDisplay,
+                    backgroundColor: paletteColor.backgroundColor,
+                    borderColor: paletteColor.borderColor,
+                });
+            }
+        }
+        return map;
+    });
     const courseLegend = computed<CourseColorLegendItem[]>(() => Array.from(courseColorMap.value.values()));
-    const teacherLegend = computed<TeacherColorLegendItem[]>(() => Array.from(courseColorMap.value.values()));
+    const teacherLegend = computed<TeacherColorLegendItem[]>(() => Array.from(teacherColorMap.value.values()));
 
     const calendarEvents = computed(() =>
         blocks().map((block) => {
@@ -128,7 +171,11 @@ export function useScheduleCalendar(blocks: () => CalendarScheduleBlock[], edita
             const teacherDisplay = block.teacherName || 'Sin docente';
             const teacherLabel = `Docente: ${teacherDisplay}`;
             const courseKey = block.courseId ? `id:${block.courseId}` : `name:${block.courseName || 'Curso'}`;
-            const color = courseColorMap.value.get(courseKey) ?? COURSE_COLOR_PALETTE[0];
+            const teacherKey = block.teacherId ? `id:${block.teacherId}` : `name:${teacherDisplay}`;
+            const color =
+                colorBy === 'teacher'
+                    ? (teacherColorMap.value.get(teacherKey) ?? teacherPaletteColor(block.teacherId, teacherDisplay))
+                    : (courseColorMap.value.get(courseKey) ?? COURSE_COLOR_PALETTE[0]);
             return {
                 id: `${block.scheduleId}-${block.blockIndex}`,
                 title: `${courseLabel}\n${teacherLabel}\n${locationLabel}`,

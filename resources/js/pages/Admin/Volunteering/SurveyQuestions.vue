@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import draggable from 'vuedraggable';
 import AppLayout from '@/layouts/AppLayout.vue';
 import Badge from '@/design-system/Badge.vue';
@@ -159,12 +159,20 @@ async function deleteQuestion(question: SurveyQuestionItem): Promise<void> {
     <AppLayout>
         <Head title="Encuestas ONG" />
         <div class="space-y-6">
-            <div>
-                <h1 class="text-2xl font-bold tracking-tight">Encuestas de Experiencia ONG</h1>
-                <p class="mt-1 text-sm text-text-muted">
-                    Configura las preguntas que los docentes voluntarios responden al finalizar un curso programado. Cada
-                    respuesta guarda una copia histórica inmutable de la pregunta.
-                </p>
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight">Encuestas de Experiencia ONG</h1>
+                    <p class="mt-1 text-sm text-text-muted">
+                        Configura las preguntas que los docentes voluntarios responden al finalizar un curso programado.
+                        Cada respuesta guarda una copia histórica inmutable de la pregunta.
+                    </p>
+                </div>
+                <Link
+                    href="/admin/volunteering/responses"
+                    class="inline-flex items-center justify-center rounded-control border border-border bg-panel px-4 py-2 text-sm font-medium text-text hover:bg-surface"
+                >
+                    Ver respuestas anónimas
+                </Link>
             </div>
 
             <div class="grid gap-6 lg:grid-cols-12">

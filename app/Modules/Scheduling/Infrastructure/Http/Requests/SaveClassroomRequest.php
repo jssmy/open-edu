@@ -18,7 +18,6 @@ class SaveClassroomRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:120', Rule::unique('classrooms', 'name')->ignore($classroomId)],
-            'capacity' => ['nullable', 'integer', 'min:1', 'max:5000'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

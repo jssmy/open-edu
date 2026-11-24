@@ -33,7 +33,6 @@ class ClassroomController extends Controller
                 'data' => $paginator->getCollection()->map(fn (Classroom $c): array => [
                     'id' => $c->id,
                     'name' => $c->name,
-                    'capacity' => $c->capacity,
                     'is_active' => $c->is_active,
                 ])->all(),
                 'meta' => [

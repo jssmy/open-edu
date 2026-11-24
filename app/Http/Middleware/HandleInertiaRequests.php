@@ -42,7 +42,10 @@ class HandleInertiaRequests extends Middleware
                 'roles' => $request->user()->getRoleNames(),
                 'permissions' => $request->user()->getAllPermissions()->pluck('name'),
             ] : null,
-            'flash' => fn () => ['success' => $request->session()->get('success')],
+            'flash' => fn () => [
+                'success' => $request->session()->get('success'),
+                'survey_notice' => (bool) $request->session()->get('survey_notice', false),
+            ],
         ];
     }
 }

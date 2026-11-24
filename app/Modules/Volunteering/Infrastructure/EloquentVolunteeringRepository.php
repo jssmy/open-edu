@@ -252,7 +252,7 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
     {
         /** @var VolunteerConstancyRequestModel|null $model */
         $model = VolunteerConstancyRequestModel::query()
-            ->with(['teacher', 'offering.course', 'submission.answers', 'reviewer', 'constancy'])
+            ->with(['teacher', 'offering.course', 'submission', 'reviewer', 'constancy'])
             ->find($requestId);
 
         if (! $model) {
@@ -278,21 +278,41 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
                 'starts_on' => $model->offering?->starts_on?->toDateString(),
                 'ends_on' => $model->offering?->ends_on?->toDateString(),
             ],
-            'answers' => $model->submission?->answers->map(fn (SurveyAnswerModel $answer): array => [
-                'id' => (int) $answer->id,
-                'survey_question_id' => $answer->survey_question_id !== null ? (int) $answer->survey_question_id : null,
-                'question_prompt' => (string) $answer->question_prompt,
-                'question_type' => (string) $answer->question_type,
-                'question_options' => $answer->question_options,
-                'question_is_required' => (bool) $answer->question_is_required,
-                'answer_value' => $answer->answer_value['value'] ?? '',
-            ])->all() ?? [],
             'constancy' => $model->constancy ? [
                 'id' => (int) $model->constancy->id,
                 'code' => (string) $model->constancy->code,
                 'file_url' => (string) $model->constancy->file_url,
                 'issued_at' => $model->constancy->issued_at->toIso8601String(),
             ] : null,
+        ];
+    }
+
+    public function paginateAnonymousSurveyResponses(int $page = 1, int $perPage = 15): array
+    {
+        $paginator = SurveySubmissionModel::query()
+            ->with('answers')
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->paginate($perPage, ['id', 'submitted_at'], 'page', max(1, $page));
+
+        return [
+            'data' => $paginator->getCollection()->map(fn (SurveySubmissionModel $submission): array => [
+                'submitted_at' => $submission->submitted_at?->toIso8601String() ?? '',
+                'answers' => $submission->answers->map(fn (SurveyAnswerModel $answer): array => [
+                    'id' => (int) $answer->id,
+                    'question_prompt' => (string) $answer->question_prompt,
+                    'question_type' => (string) $answer->question_type,
+                    'answer_value' => $answer->answer_value['value'] ?? '',
+                ])->all(),
+            ])->all(),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+            ],
         ];
     }
 

@@ -191,6 +191,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:volunteering.manage')->group(function () {
         Route::get('/admin/volunteering/questions', [AdminSurveyQuestionController::class, 'index'])
             ->name('admin.volunteering.questions.index');
+        Route::get('/admin/volunteering/responses', [AdminSurveyQuestionController::class, 'responses'])
+            ->name('admin.volunteering.responses.index');
         Route::post('/admin/volunteering/questions', [AdminSurveyQuestionController::class, 'store'])
             ->name('admin.volunteering.questions.store');
         Route::put('/admin/volunteering/questions/{question}', [AdminSurveyQuestionController::class, 'update'])

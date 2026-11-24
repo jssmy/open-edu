@@ -134,6 +134,52 @@ describe('ScheduleCalendar', () => {
         expect(wrapper.find('[data-testid="teacher-color-legend"]').exists()).toBe(false);
     });
 
+    it('asigna un color determinista único por docente cuando colorBy es teacher', () => {
+        const blocks: CalendarScheduleBlock[] = [
+            {
+                ...sampleBlocks[0],
+                courseId: 101,
+                teacherId: 5,
+                teacherName: 'Ana Pérez',
+            },
+            {
+                ...sampleBlocks[1],
+                courseId: 202,
+                teacherId: 5,
+                teacherName: 'Ana Pérez',
+            },
+            {
+                ...sampleBlocks[1],
+                scheduleId: 12,
+                sessionId: 102,
+                courseId: 101,
+                teacherId: 8,
+                teacherName: 'Carlos Gómez',
+            },
+            {
+                ...sampleBlocks[1],
+                scheduleId: 13,
+                sessionId: 103,
+                courseId: 303,
+                teacherId: undefined,
+                teacherName: '',
+            },
+        ];
+
+        mount(ScheduleCalendar, {
+            props: { blocks, editable: true, colorBy: 'teacher' },
+        });
+
+        const events = capturedOptions.events as Array<Record<string, unknown>>;
+        expect(events).toHaveLength(4);
+        // Same teacher across different courses shares the same color
+        expect(events[0].backgroundColor).toBe(events[1].backgroundColor);
+        // Different teachers get different colors even on the same course
+        expect(events[0].backgroundColor).not.toBe(events[2].backgroundColor);
+        // Unassigned teacher gets neutral slate color
+        expect(events[3].backgroundColor).toBe('#475569');
+    });
+
     it('emite select, move y eventClick a partir de los callbacks de FullCalendar', () => {
         const wrapper = mount(ScheduleCalendar, {
             props: { blocks: sampleBlocks, editable: true },

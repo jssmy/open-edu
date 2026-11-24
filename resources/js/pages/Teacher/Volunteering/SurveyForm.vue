@@ -2,6 +2,7 @@
 import { reactive } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
+import Alert from '@/design-system/Alert.vue';
 import Badge from '@/design-system/Badge.vue';
 import Button from '@/design-system/Button.vue';
 import Card from '@/design-system/Card.vue';
@@ -77,6 +78,11 @@ function submitSurvey(): void {
             />
 
             <form v-else class="space-y-4" @submit.prevent="submitSurvey">
+                <Alert variant="info" title="Encuesta anónima y confidencial">
+                    Tus respuestas en esta encuesta para la ONG son completamente anónimas y no influyen en la
+                    aprobación ni en la emisión de tu constancia o certificado de voluntariado.
+                </Alert>
+
                 <p v-if="form.errors.answers" class="rounded-control bg-danger-soft p-3 text-sm text-danger">
                     {{ form.errors.answers }}
                 </p>

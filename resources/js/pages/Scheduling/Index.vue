@@ -78,7 +78,7 @@ const props = defineProps<{
     };
     courses: { id: number; name: string; next_group_code?: string }[];
     teachers: { id: number; name: string }[];
-    classrooms: { id: number; name: string; capacity: number | null }[];
+    classrooms: { id: number; name: string }[];
     pendingCount: number;
 }>();
 
@@ -90,16 +90,11 @@ const { filters, goToPage, reset } = useListFilters('/scheduling', {
     status: props.filters.status ?? '',
 });
 
-function handleTeacherChange(value: string | number | null | undefined): void {
-    const teacherId = value !== null && value !== undefined ? String(value) : '';
-    filters.teacher = teacherId;
-    goToPage(1);
-}
-
 const hasTableFilters = computed(
     () =>
         filters.q !== '' ||
         filters.course !== '' ||
+        filters.teacher !== '' ||
         filters.classroom !== '' ||
         filters.status !== '',
 );
@@ -107,6 +102,7 @@ const hasTableFilters = computed(
 function resetTableFilters(): void {
     filters.q = '';
     filters.course = '';
+    filters.teacher = '';
     filters.classroom = '';
     filters.status = '';
     goToPage(1);
@@ -181,7 +177,7 @@ const classroomOptions = computed(() => [
     { value: '', label: 'Seleccione un aula' },
     ...props.classrooms.map((c) => ({
         value: String(c.id),
-        label: c.capacity ? `${c.name} (${c.capacity} cupos)` : c.name,
+        label: c.name,
     })),
 ]);
 
@@ -444,42 +440,10 @@ async function confirmDelete(row: OfferingRow): Promise<void> {
             </div>
         </div>
 
-        <!-- Selector principal de Docente para la gestión horaria -->
-        <div class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-panel border border-border bg-panel p-4 shadow-sm">
-            <div class="flex flex-col gap-1">
-                <span class="text-sm font-medium text-text">Gestión por docente</span>
-                <span class="text-xs text-text-muted">
-                    Selecciona un docente para ver y administrar su horario semanal y sus ofertas correspondientes.
-                </span>
-            </div>
-            <div class="w-full sm:w-80">
-                <SearchableSelect
-                    id="schedule-teacher-select"
-                    :model-value="filters.teacher"
-                    :options="teacherFilterOptions"
-                    placeholder="Buscar o seleccionar docente..."
-                    @update:model-value="handleTeacherChange"
-                />
-            </div>
-        </div>
-
-        <div class="mb-8">
-            <ScheduleCalendar
-                :blocks="calendarBlocks"
-                :editable="true"
-                @select="openCreate"
-                @move="handleCalendarMove"
-                @event-click="handleCalendarEventClick"
-            />
-        </div>
-
-        <!-- Filtros contextuales para la tabla inferior de ofertas -->
+        <!-- Filtros contextuales para el calendario y la tabla de ofertas -->
         <div class="mb-4">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-base font-semibold text-text">Listado de ofertas y grupos programados</h2>
-                <span v-if="filters.teacher" class="text-xs text-brand">
-                    Mostrando resultados filtrados para el docente seleccionado
-                </span>
             </div>
             <form class="flex flex-wrap items-end gap-3 rounded-panel border border-border bg-panel p-3" role="search" @submit.prevent="goToPage(1)">
                 <div class="min-w-48 flex-1">
@@ -489,6 +453,10 @@ async function confirmDelete(row: OfferingRow): Promise<void> {
                 <div class="w-48">
                     <label for="filter-course" class="mb-1 block text-xs text-text-muted">Curso</label>
                     <Select id="filter-course" v-model="filters.course" :options="courseFilterOptions" />
+                </div>
+                <div class="w-48">
+                    <label for="filter-teacher" class="mb-1 block text-xs text-text-muted">Docente</label>
+                    <Select id="filter-teacher" v-model="filters.teacher" :options="teacherFilterOptions" />
                 </div>
                 <div class="w-48">
                     <label for="filter-classroom" class="mb-1 block text-xs text-text-muted">Aula</label>
@@ -589,6 +557,17 @@ async function confirmDelete(row: OfferingRow): Promise<void> {
             :to="schedules.meta.to"
             @change="goToPage"
         />
+
+        <div class="mt-8">
+            <ScheduleCalendar
+                :blocks="calendarBlocks"
+                :editable="true"
+                color-by="teacher"
+                @select="openCreate"
+                @move="handleCalendarMove"
+                @event-click="handleCalendarEventClick"
+            />
+        </div>
 
         <Modal
             :open="modalOpen"

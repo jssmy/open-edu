@@ -110,19 +110,26 @@ interface VolunteeringRepository
      *     reviewer_name: ?string,
      *     teacher: array{id: int, name: string, email: string},
      *     offering: array{id: int, course_name: string, group_code: string, starts_on: ?string, ends_on: ?string},
-     *     answers: list<array{
-     *         id: int,
-     *         survey_question_id: ?int,
-     *         question_prompt: string,
-     *         question_type: string,
-     *         question_options: ?list<string>,
-     *         question_is_required: bool,
-     *         answer_value: string|int|list<string>
-     *     }>,
      *     constancy: ?array{id: int, code: string, file_url: string, issued_at: string}
      * }|null
      */
     public function findConstancyRequestDetail(int $requestId): ?array;
+
+    /**
+     * @return array{
+     *     data: list<array{
+     *         submitted_at: string,
+     *         answers: list<array{
+     *             id: int,
+     *             question_prompt: string,
+     *             question_type: string,
+     *             answer_value: string|int|list<string>
+     *         }>
+     *     }>,
+     *     meta: array{current_page: int, last_page: int, per_page: int, total: int, from: ?int, to: ?int}
+     * }
+     */
+    public function paginateAnonymousSurveyResponses(int $page = 1, int $perPage = 15): array;
 
     public function approveConstancyRequest(int $requestId, int $reviewerId, ConstancyPdfGenerator $pdfGenerator): VolunteerConstancy;
 

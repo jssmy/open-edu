@@ -29,10 +29,12 @@ const props = withDefaults(
         blocks: CalendarScheduleBlock[];
         editable?: boolean;
         title?: string;
+        colorBy?: 'course' | 'teacher';
     }>(),
     {
         editable: true,
         title: 'Calendario de sesiones y horarios',
+        colorBy: 'course',
     },
 );
 
@@ -48,6 +50,7 @@ const currentPeriodTitle = ref('');
 const { currentView, initialDate, calendarEvents } = useScheduleCalendar(
     () => props.blocks,
     props.editable,
+    props.colorBy,
 );
 
 function handleDatesSet(arg: { view: { title: string } }): void {

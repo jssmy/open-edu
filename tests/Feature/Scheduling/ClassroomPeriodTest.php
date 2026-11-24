@@ -12,10 +12,26 @@ it('manages classrooms and prevents deleting or deactivating a classroom with ac
 
     $this->actingAs($admin)->post('/scheduling/classrooms', [
         'name' => 'Aula 201',
-        'capacity' => 35,
     ])->assertRedirect();
 
     $classroom = Classroom::query()->where('name', 'Aula 201')->firstOrFail();
+    expect($classroom->capacity)->toBeNull();
+
+    $this->actingAs($admin)
+        ->get('/scheduling/classrooms')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Scheduling/Classrooms')
+            ->has('classrooms.data', 1)
+            ->missing('classrooms.data.0.capacity'));
+
+    $this->actingAs($admin)
+        ->get('/scheduling')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Scheduling/Index')
+            ->has('classrooms', 1)
+            ->missing('classrooms.0.capacity'));
 
     $offering = CourseOffering::factory()->create([
         'course_id' => Course::factory()->create()->id,
@@ -38,7 +54,6 @@ it('manages classrooms and prevents deleting or deactivating a classroom with ac
 
     $this->actingAs($admin)->put("/scheduling/classrooms/{$classroom->id}", [
         'name' => 'Aula 201',
-        'capacity' => 35,
         'is_active' => false,
     ])->assertSessionHasErrors('classroom');
 });

@@ -4,6 +4,7 @@ namespace App\Modules\Volunteering\Infrastructure\Http;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Volunteering\Application\DeleteSurveyQuestion;
+use App\Modules\Volunteering\Application\ListAnonymousSurveyResponses;
 use App\Modules\Volunteering\Application\ListSurveyQuestions;
 use App\Modules\Volunteering\Application\ReorderSurveyQuestions;
 use App\Modules\Volunteering\Application\SaveSurveyQuestion;
@@ -49,6 +50,17 @@ class AdminSurveyQuestionController extends Controller
         return Inertia::render('Admin/Volunteering/SurveyQuestions', [
             'questions' => $questions,
             'questionTypes' => $questionTypes,
+        ]);
+    }
+
+    public function responses(Request $request, ListAnonymousSurveyResponses $listResponses): Response
+    {
+        $page = max(1, (int) $request->integer('page', 1));
+        $result = $listResponses(page: $page);
+
+        return Inertia::render('Admin/Volunteering/SurveyResponses', [
+            'submissions' => $result['data'],
+            'meta' => $result['meta'],
         ]);
     }
 

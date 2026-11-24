@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
+import Alert from '@/design-system/Alert.vue';
 import Badge from '@/design-system/Badge.vue';
 import Card from '@/design-system/Card.vue';
 import EmptyState from '@/design-system/EmptyState.vue';
@@ -32,6 +34,9 @@ defineProps<{
     offerings: FinishedOfferingItem[];
 }>();
 
+const page = usePage<{ flash?: { survey_notice?: boolean } }>();
+const showSurveyNotice = computed(() => Boolean(page.props.flash?.survey_notice));
+
 function statusLabel(status: string): string {
     return (
         {
@@ -62,14 +67,19 @@ function statusVariant(status: string): 'warning' | 'success' | 'danger' | 'neut
                 </p>
             </div>
 
+            <Alert v-if="showSurveyNotice" variant="info" title="Encuesta anónima — Tu solicitud fue registrada">
+                La encuesta que acabas de responder para la ONG es completamente anónima y no influye en la emisión
+                ni aprobación de tu certificado o constancia de voluntariado.
+            </Alert>
+
             <EmptyState
                 v-if="offerings.length === 0"
                 title="Aún no tienes cursos programados finalizados"
                 description="Cuando culmines un curso programado asignado como docente, aparecerá aquí para que puedas completar la encuesta y solicitar tu constancia."
             />
 
-            <div v-else class="grid gap-4 md:grid-cols-2">
-                <Card v-for="item in offerings" :key="item.offering_id" class="p-6 flex flex-col justify-between gap-4">
+            <div v-else class="grid grid-cols-1 gap-4">
+                <Card v-for="item in offerings" :key="item.offering_id" class="w-full p-6 flex flex-col justify-between gap-4">
                     <div class="space-y-2">
                         <div class="flex items-start justify-between gap-3">
                             <div>

@@ -9,7 +9,7 @@ class ManageClassrooms
 {
     public function __construct(private readonly ScheduleRepository $schedules) {}
 
-    /** @param array{name:string,capacity?:?int,is_active?:bool} $data */
+    /** @param array{name:string,is_active?:bool} $data */
     public function save(array $data, ?int $classroomId = null): int
     {
         if ($classroomId !== null && isset($data['is_active']) && $data['is_active'] === false) {
@@ -20,7 +20,7 @@ class ManageClassrooms
 
         return $this->schedules->saveClassroom([
             'name' => $data['name'],
-            'capacity' => $data['capacity'] ?? null,
+            'capacity' => null,
             'is_active' => $data['is_active'] ?? true,
         ], $classroomId);
     }
