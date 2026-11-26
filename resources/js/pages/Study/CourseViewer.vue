@@ -340,7 +340,7 @@ function externalVideoEmbedUrl(content: Lesson['content']): string | null {
     return vimeoId === undefined ? null : `https://player.vimeo.com/video/${vimeoId}`;
 }
 
-function isRichTextDocument(content: Lesson['content']): content is RichTextDocument {
+function isRichTextDocument(content: RichTextDocument | string | null | undefined): content is RichTextDocument {
     return content !== null && typeof content === 'object' && content.type === 'doc';
 }
 

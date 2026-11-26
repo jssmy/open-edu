@@ -310,7 +310,7 @@ function generateSessionsFromRange(): void {
     }
 
     const defaultClassroom = props.classrooms[0] ? String(props.classrooms[0].id) : '';
-    const generated: SessionItem[] = [];
+    const generated: typeof form.sessions = [];
 
     for (let i = 0; i < diffDays; i++) {
         const current = new Date(start.getTime());
@@ -792,7 +792,7 @@ async function confirmDelete(row: OfferingRow): Promise<void> {
                                     <label :for="`session-date-${index}`" class="block text-xs font-medium text-text-muted">
                                         Fecha
                                     </label>
-                                    <Badge v-if="session.session_date" variant="info">
+                                    <Badge v-if="session.session_date" variant="neutral">
                                         {{ formatWeekday(session.session_date) }}
                                     </Badge>
                                 </div>
