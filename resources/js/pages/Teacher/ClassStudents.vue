@@ -83,15 +83,19 @@ function formatDate(dateString: string | null): string {
                 <div class="mb-2 flex items-center gap-2 text-xs text-text-muted">
                     <Link href="/my/classes" class="hover:text-text hover:underline">Mis Clases</Link>
                     <span>/</span>
-                    <span>{{ offering.course.name }} ({{ offering.group_code }})</span>
+                    <Link :href="`/my/classes/${offering.id}/viewer`" class="hover:text-text hover:underline">
+                        {{ offering.course.name }} ({{ offering.group_code }})
+                    </Link>
+                    <span>/</span>
+                    <span>Alumnos</span>
                 </div>
                 <h1 class="text-2xl font-bold tracking-tight text-text sm:text-3xl">Alumnos Inscritos</h1>
                 <p class="mt-1 text-sm text-text-muted">
                     {{ offering.course.name }} · Grupo {{ offering.group_code }} · {{ offering.modality }}
                 </p>
             </div>
-            <Link href="/my/classes">
-                <Button variant="secondary" size="sm">Volver a Mis Clases</Button>
+            <Link :href="`/my/classes/${offering.id}/viewer`">
+                <Button variant="secondary" size="sm">Volver a la clase</Button>
             </Link>
         </div>
 
