@@ -25,10 +25,10 @@ class StudentListQuery
             ))
             ->when($term !== '', fn ($query) => $query->where(function ($inner) use ($term): void {
                 $like = '%'.addcslashes($term, '%_\\').'%';
-                $inner->where('identifier', 'like', $like)
-                    ->orWhereHas('user', fn ($user) => $user->where('name', 'like', $like)
-                        ->orWhere('username', 'like', $like)
-                        ->orWhere('email', 'like', $like));
+                $inner->whereLike('identifier', $like, caseSensitive: false)
+                    ->orWhereHas('user', fn ($user) => $user->whereLike('name', $like, caseSensitive: false)
+                        ->orWhereLike('username', $like, caseSensitive: false)
+                        ->orWhereLike('email', $like, caseSensitive: false));
             }))
             ->when($status === 'active', fn ($query) => $query->where('is_active', true)->whereHas('user', fn ($user) => $user->where('is_active', true)))
             ->when($status === 'inactive', fn ($query) => $query->where(function ($inner): void {

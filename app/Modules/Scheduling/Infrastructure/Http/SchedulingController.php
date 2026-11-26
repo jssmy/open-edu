@@ -73,9 +73,9 @@ class SchedulingController extends Controller
             ->when($term !== '', function ($q) use ($term): void {
                 $like = '%'.addcslashes($term, '%_\\').'%';
                 $q->where(fn ($inner) => $inner
-                    ->where('group_code', 'like', $like)
-                    ->orWhereHas('course', fn ($c) => $c->where('name', 'like', $like))
-                    ->orWhereHas('teachers', fn ($t) => $t->where('name', 'like', $like)));
+                    ->whereLike('group_code', $like, caseSensitive: false)
+                    ->orWhereHas('course', fn ($c) => $c->whereLike('name', $like, caseSensitive: false))
+                    ->orWhereHas('teachers', fn ($t) => $t->whereLike('name', $like, caseSensitive: false)));
             })
             ->orderByDesc('id');
 
@@ -127,8 +127,8 @@ class SchedulingController extends Controller
             ->when($term !== '', function ($q) use ($term): void {
                 $like = '%'.addcslashes($term, '%_\\').'%';
                 $q->where(fn ($inner) => $inner
-                    ->whereHas('course', fn ($c) => $c->where('name', 'like', $like))
-                    ->orWhereHas('teachers', fn ($t) => $t->where('name', 'like', $like)));
+                    ->whereHas('course', fn ($c) => $c->whereLike('name', $like, caseSensitive: false))
+                    ->orWhereHas('teachers', fn ($t) => $t->whereLike('name', $like, caseSensitive: false)));
             })
             ->orderBy('id')
             ->paginate(10, ['*'], 'page', max(1, $request->integer('page', 1)));

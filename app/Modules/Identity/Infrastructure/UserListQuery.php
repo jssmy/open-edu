@@ -23,7 +23,8 @@ class UserListQuery
             ->with('roles')
             ->when($term !== '', fn ($query) => $query->where(function ($inner) use ($term): void {
                 $like = '%'.addcslashes($term, '%_\\').'%';
-                $inner->where('name', 'like', $like)->orWhere('email', 'like', $like);
+                $inner->whereLike('name', $like, caseSensitive: false)
+                    ->orWhereLike('email', $like, caseSensitive: false);
             }))
             ->when($role !== '', fn ($query) => $query->role($role))
             ->when(in_array($status, ['active', 'inactive'], true), fn ($query) => $query->where('is_active', $status === 'active'))

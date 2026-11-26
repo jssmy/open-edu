@@ -267,11 +267,11 @@ final class EloquentVolunteeringRepository implements VolunteeringRepository
             ->with(['teacher', 'offering.course', 'submission', 'constancy'])
             ->when($status !== null && $status !== '', fn ($q) => $q->where('status', $status))
             ->when($search !== null && trim($search) !== '', function ($q) use ($search): void {
-                $term = '%'.trim($search).'%';
+                $term = '%'.addcslashes(trim($search), '%_\\').'%';
                 $q->where(function ($sub) use ($term): void {
-                    $sub->whereHas('teacher', fn ($tq) => $tq->where('name', 'like', $term)->orWhere('email', 'like', $term))
-                        ->orWhereHas('offering', fn ($oq) => $oq->where('group_code', 'like', $term)
-                            ->orWhereHas('course', fn ($cq) => $cq->where('name', 'like', $term)));
+                    $sub->whereHas('teacher', fn ($tq) => $tq->whereLike('name', $term, caseSensitive: false)->orWhereLike('email', $term, caseSensitive: false))
+                        ->orWhereHas('offering', fn ($oq) => $oq->whereLike('group_code', $term, caseSensitive: false)
+                            ->orWhereHas('course', fn ($cq) => $cq->whereLike('name', $term, caseSensitive: false)));
                 });
             })
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'rejected' THEN 1 ELSE 2 END")

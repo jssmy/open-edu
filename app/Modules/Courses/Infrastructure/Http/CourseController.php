@@ -68,8 +68,8 @@ class CourseController extends Controller
             )
             ->when($term !== '', function ($query) use ($term): void {
                 $like = '%'.addcslashes($term, '%_\\').'%';
-                $query->where(fn ($inner) => $inner->where('name', 'like', $like)
-                    ->orWhereHas('teachers', fn ($teachers) => $teachers->where('name', 'like', $like)));
+                $query->where(fn ($inner) => $inner->whereLike('name', $like, caseSensitive: false)
+                    ->orWhereHas('teachers', fn ($teachers) => $teachers->whereLike('name', $like, caseSensitive: false)));
             })
             ->when($canManageCourses && $status !== null, fn ($query) => $query->where('status', $status->value))
             ->when($canManageCourses && $targetRole !== '', fn ($query) => $query->where('target_role', $targetRole))

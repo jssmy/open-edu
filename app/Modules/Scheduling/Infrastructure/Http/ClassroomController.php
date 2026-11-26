@@ -22,7 +22,7 @@ class ClassroomController extends Controller
         $status = $request->string('status')->toString();
 
         $paginator = Classroom::query()
-            ->when($term !== '', fn ($q) => $q->where('name', 'like', '%'.addcslashes($term, '%_\\').'%'))
+            ->when($term !== '', fn ($q) => $q->whereLike('name', '%'.addcslashes($term, '%_\\').'%', caseSensitive: false))
             ->when($status === 'active', fn ($q) => $q->where('is_active', true))
             ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
             ->orderBy('name')
