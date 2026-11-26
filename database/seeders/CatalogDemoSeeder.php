@@ -93,10 +93,13 @@ class CatalogDemoSeeder extends Seeder
 
         foreach ($this->courseDefinitions() as $index => $definition) {
             $course = Course::query()->where('name', $definition['name'])->first()
-                ?? Course::factory()->published()->create([
+                ?? Course::query()->create([
                     'name' => $definition['name'],
                     'description' => $definition['description'],
                     'objectives' => $definition['objectives'],
+                    'status' => 'published',
+                    'target_role' => 'estudiante',
+                    'issues_certificate' => false,
                     'intro_video_provider' => 'youtube',
                     'intro_video_id' => '2B9QTg_-nyc',
                 ]);
@@ -144,7 +147,9 @@ class CatalogDemoSeeder extends Seeder
                 $course = $courses[($studentIndex + $offset * 3) % count($courses)];
 
                 if (! Enrollment::query()->where('student_id', $student->id)->where('course_id', $course->id)->exists()) {
-                    Enrollment::factory()->for($student)->for($course)->create([
+                    Enrollment::query()->create([
+                        'student_id' => $student->id,
+                        'course_id' => $course->id,
                         'status' => EnrollmentStatus::Active,
                         'enrolled_at' => now()->subDays(($studentIndex + $offset) % 30),
                     ]);

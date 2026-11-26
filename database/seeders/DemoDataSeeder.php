@@ -84,10 +84,13 @@ class DemoDataSeeder extends Seeder
 
         foreach ($courseDefinitions as $courseDefinition) {
             $course = Course::query()->where('name', $courseDefinition['name'])->first()
-                ?? Course::factory()->published()->create([
+                ?? Course::query()->create([
                     'name' => $courseDefinition['name'],
                     'description' => $courseDefinition['description'],
                     'objectives' => $courseDefinition['objectives'],
+                    'status' => 'published',
+                    'target_role' => 'estudiante',
+                    'issues_certificate' => false,
                 ]);
             $course->teachers()->syncWithoutDetaching([$teacher->id]);
 
@@ -114,13 +117,12 @@ class DemoDataSeeder extends Seeder
                     ->where('student_id', $student->id)
                     ->where('course_id', $course->id)
                     ->exists()) {
-                    Enrollment::factory()
-                        ->for($student)
-                        ->for($course)
-                        ->create([
-                            'status' => EnrollmentStatus::Active,
-                            'enrolled_at' => now(),
-                        ]);
+                    Enrollment::query()->create([
+                        'student_id' => $student->id,
+                        'course_id' => $course->id,
+                        'status' => EnrollmentStatus::Active,
+                        'enrolled_at' => now(),
+                    ]);
                 }
             }
 
