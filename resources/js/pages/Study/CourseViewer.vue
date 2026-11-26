@@ -365,6 +365,11 @@ function isStoredContent(content: Lesson['content']): boolean {
             </div>
 
             <div class="flex items-center gap-3">
+                <Link v-if="isTeacherView && course_offering_id" :href="`/my/classes/${course_offering_id}/students`">
+                    <Button variant="secondary">
+                        👥 Ver Alumnos
+                    </Button>
+                </Link>
                 <Button variant="secondary" @click="isDrawerOpen = !isDrawerOpen">
                     <span class="mr-1">📋</span> Temario ({{ flattenedLessons.length }} lecciones)
                 </Button>
