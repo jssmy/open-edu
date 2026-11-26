@@ -3,8 +3,13 @@
 namespace App\Modules\Scheduling\Infrastructure\Http;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Assessments\Infrastructure\Models\Assessment;
+use App\Modules\Enrollments\Infrastructure\Models\Enrollment;
 use App\Modules\Progress\Application\GetCourseProgress;
+use App\Modules\Scheduling\Application\GetClassStudentAssessments;
+use App\Modules\Scheduling\Application\GetClassStudents;
 use App\Modules\Scheduling\Infrastructure\Models\CourseOffering;
+use App\Modules\Students\Infrastructure\Models\Student;
 use App\Shared\RichText\RichTextDocumentValidator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -117,6 +122,158 @@ final class TeacherClassController extends Controller
             'canMarkComplete' => true,
             'course_offering_id' => $offering->id,
             'backUrl' => '/my/classes',
+        ]);
+    }
+
+    public function students(
+        Request $request,
+        CourseOffering $offering,
+        GetClassStudents $getClassStudents,
+    ): Response {
+        Gate::authorize('viewOwn', $offering);
+
+        $offering->loadMissing('course:id,name');
+        abort_if($offering->course === null, 404);
+
+        $search = $request->string('q')->toString();
+        $result = $getClassStudents($offering, $search);
+
+        return Inertia::render('Teacher/ClassStudents', [
+            'offering' => [
+                'id' => $offering->id,
+                'group_code' => $offering->group_code,
+                'modality' => $offering->modality,
+                'starts_on' => $offering->starts_on?->toDateString(),
+                'ends_on' => $offering->ends_on?->toDateString(),
+                'course' => [
+                    'id' => $offering->course->id,
+                    'name' => $offering->course->name,
+                ],
+            ],
+            'students' => [
+                'data' => $result['data'],
+                'meta' => $result['meta'],
+            ],
+            'filters' => [
+                'q' => $search,
+            ],
+            'publishedAssessmentsCount' => $result['published_assessments_count'],
+        ]);
+    }
+
+    public function studentAssessments(
+        CourseOffering $offering,
+        Student $student,
+        GetClassStudentAssessments $getClassStudentAssessments,
+    ): Response {
+        Gate::authorize('viewOwn', $offering);
+
+        $offering->loadMissing('course:id,name');
+        abort_if($offering->course === null, 404);
+
+        $data = $getClassStudentAssessments($offering, $student);
+        abort_if($data === null, 404);
+
+        return Inertia::render('Teacher/ClassStudentAssessments', [
+            'offering' => [
+                'id' => $offering->id,
+                'group_code' => $offering->group_code,
+                'modality' => $offering->modality,
+                'course' => [
+                    'id' => $offering->course->id,
+                    'name' => $offering->course->name,
+                ],
+            ],
+            'student' => $data['student'],
+            'assessments' => $data['assessments'],
+        ]);
+    }
+
+    public function reviewStudentAssessment(
+        CourseOffering $offering,
+        Student $student,
+        Assessment $assessment,
+    ): Response {
+        Gate::authorize('viewOwn', $offering);
+
+        abort_if($assessment->course_id !== $offering->course_id, 404);
+
+        $isEnrolled = Enrollment::query()
+            ->where('course_offering_id', $offering->id)
+            ->where('student_id', $student->id)
+            ->exists();
+        abort_if(! $isEnrolled, 404);
+
+        $assessment->load(['questions.choices', 'course:id,name']);
+        $student->loadMissing('user:id,name,email');
+
+        $latestCompletedAttempt = $assessment->attempts()
+            ->where('student_id', $student->id)
+            ->whereIn('status', ['completed', 'submitted'])
+            ->with('answers')
+            ->latest('id')
+            ->first();
+
+        $studentAnswers = [];
+        if ($latestCompletedAttempt !== null) {
+            foreach ($latestCompletedAttempt->answers as $answer) {
+                $studentAnswers[$answer->question_id] = $answer->choice_id;
+            }
+        }
+
+        $isCompleted = $latestCompletedAttempt !== null;
+
+        $questionsData = $assessment->questions->map(function ($question) use ($studentAnswers, $isCompleted): array {
+            $selectedChoiceId = $studentAnswers[$question->id] ?? null;
+            $selectedChoice = $question->choices->firstWhere('id', $selectedChoiceId);
+            $isCorrect = $selectedChoice !== null && (bool) $selectedChoice->is_correct;
+
+            return [
+                'id' => $question->id,
+                'statement' => $question->statement,
+                'points' => $question->points,
+                'choices' => $question->choices->map(fn ($choice): array => [
+                    'id' => $choice->id,
+                    'text' => $choice->text,
+                    'is_correct' => $isCompleted ? (bool) $choice->is_correct : null,
+                ])->all(),
+                'student_answer' => $selectedChoiceId !== null ? [
+                    'choice_id' => $selectedChoiceId,
+                    'is_correct' => $isCompleted ? $isCorrect : null,
+                ] : null,
+            ];
+        })->all();
+
+        return Inertia::render('Assessments/Review', [
+            'assessment' => [
+                'id' => $assessment->id,
+                'course_id' => $assessment->course_id,
+                'title' => $assessment->title,
+                'instructions' => $assessment->instructions,
+                'total_score' => $assessment->total_score,
+                'passing_score' => $assessment->passing_score,
+                'course_name' => $assessment->course?->name,
+            ],
+            'student' => [
+                'id' => $student->id,
+                'name' => $student->user?->name ?? 'Estudiante',
+                'email' => $student->user?->email,
+            ],
+            'attempt' => $latestCompletedAttempt !== null ? [
+                'id' => $latestCompletedAttempt->id,
+                'attempt_number' => $latestCompletedAttempt->attempt_number,
+                'status' => $latestCompletedAttempt->status,
+                'score' => $latestCompletedAttempt->score,
+                'passed' => $latestCompletedAttempt->passed,
+                'started_at' => (string) $latestCompletedAttempt->started_at,
+                'submitted_at' => $latestCompletedAttempt->submitted_at ? (string) $latestCompletedAttempt->submitted_at : null,
+            ] : null,
+            'questions' => $questionsData,
+            'isStudent' => false,
+            'canContinue' => false,
+            'backCourseUrl' => "/my/classes/{$offering->id}/students/{$student->id}/assessments",
+            'backListUrl' => "/my/classes/{$offering->id}/students",
+            'backListLabel' => 'Volver a alumnos de la clase',
         ]);
     }
 }

@@ -166,6 +166,9 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:scheduling.view-own')->group(function () {
         Route::get('/my/schedule', [SchedulingController::class, 'mySchedule'])->name('scheduling.my');
         Route::get('/my/classes/{offering}/viewer', [TeacherClassController::class, 'viewer'])->name('teacher.classes.viewer');
+        Route::get('/my/classes/{offering}/students', [TeacherClassController::class, 'students'])->name('teacher.classes.students');
+        Route::get('/my/classes/{offering}/students/{student}/assessments', [TeacherClassController::class, 'studentAssessments'])->name('teacher.classes.students.assessments');
+        Route::get('/my/classes/{offering}/students/{student}/assessments/{assessment}/review', [TeacherClassController::class, 'reviewStudentAssessment'])->name('teacher.classes.students.assessments.review');
     });
 
     Route::get('/courses/{course}/assessments/create', [AssessmentController::class, 'create'])

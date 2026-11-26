@@ -98,11 +98,18 @@ function toCourseCardItem(item: TeacherClass): CourseCardItem {
                         <span class="text-xs text-text-muted">
                             <strong class="text-text">{{ item.group_code }}</strong> · {{ item.modality }}
                         </span>
-                        <Link :href="`/my/classes/${item.id}/viewer`">
-                            <Button size="sm" variant="primary">
-                                Entrar a Clase
-                            </Button>
-                        </Link>
+                        <div class="flex items-center gap-2">
+                            <Link :href="`/my/classes/${item.id}/students`">
+                                <Button size="sm" variant="secondary">
+                                    Ver Alumnos
+                                </Button>
+                            </Link>
+                            <Link :href="`/my/classes/${item.id}/viewer`">
+                                <Button size="sm" variant="primary">
+                                    Entrar a Clase
+                                </Button>
+                            </Link>
+                        </div>
                     </template>
                 </CourseCard>
             </li>
