@@ -11,6 +11,8 @@ use Spatie\Permission\Models\Role as RoleModel;
 
 final class SpatieRolePermissionRepository implements RolePermissionRepository
 {
+    public function __construct(private readonly UserAuthCache $authCache) {}
+
     public function allPermissions(): array
     {
         return Permission::orderBy('name')->pluck('name')->all();
@@ -32,6 +34,7 @@ final class SpatieRolePermissionRepository implements RolePermissionRepository
     public function sync(Role|string $role, array $permissions): void
     {
         RoleModel::findByName($this->nameOf($role), 'web')->syncPermissions($permissions);
+        $this->authCache->invalidateAll();
     }
 
     public function find(int $id): ?RoleRecord
@@ -77,6 +80,7 @@ final class SpatieRolePermissionRepository implements RolePermissionRepository
     public function setActive(int $id, bool $active): void
     {
         RoleModel::whereKey($id)->update(['is_active' => $active]);
+        $this->authCache->invalidateAll();
     }
 
     private function nameOf(Role|string $role): string

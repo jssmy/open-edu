@@ -9,6 +9,8 @@ use App\Modules\Identity\Domain\UserRepository;
 
 final class EloquentUserRepository implements UserRepository
 {
+    public function __construct(private readonly UserAuthCache $authCache) {}
+
     public function find(int $id): ?UserRecord
     {
         $user = User::find($id);
@@ -57,11 +59,13 @@ final class EloquentUserRepository implements UserRepository
     public function setActive(int $id, bool $active): void
     {
         User::whereKey($id)->update(['is_active' => $active]);
+        $this->authCache->forgetUser($id);
     }
 
     public function changeRole(int $id, Role|string $role): void
     {
         User::findOrFail($id)->syncRoles([$this->nameOf($role)]);
+        $this->authCache->forgetUser($id);
     }
 
     public function countActiveByRole(Role|string $role): int

@@ -2,11 +2,14 @@
 
 namespace App\Http\Middleware;
 
+use App\Modules\Identity\Infrastructure\UserAuthCache;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    public function __construct(private readonly UserAuthCache $authCache) {}
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -39,8 +42,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'auth' => fn () => $request->user() ? [
                 'user' => $request->user()->only('id', 'name', 'email'),
-                'roles' => $request->user()->getRoleNames(),
-                'permissions' => $request->user()->getAllPermissions()->pluck('name'),
+                ...$this->authCache->forUser($request->user()),
             ] : null,
             'flash' => fn () => [
                 'success' => $request->session()->get('success'),
