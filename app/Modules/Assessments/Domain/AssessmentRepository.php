@@ -73,4 +73,11 @@ interface AssessmentRepository
 
     /** @return list<array{assessment_id: int, assessment_title: string, attempt_number: int, score: int, total_score: int, passed: bool, submitted_at: string}> */
     public function resultsForStudent(int $studentId): array;
+
+    public function finalizeForParticipant(int $assessmentId, ?int $studentId, ?int $userId = null): void;
+
+    public function isFinalizedForParticipant(int $assessmentId, ?int $studentId, ?int $userId = null): bool;
+
+    /** @return array{attempts_used: int, max_attempts: int, has_in_progress: bool, is_finalized: bool} */
+    public function participantAttemptSummary(int $assessmentId, ?int $studentId, ?int $userId = null): array;
 }

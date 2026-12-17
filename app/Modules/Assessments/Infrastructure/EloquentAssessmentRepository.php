@@ -7,6 +7,7 @@ use App\Modules\Assessments\Domain\Assessment as AssessmentRules;
 use App\Modules\Assessments\Domain\AssessmentRepository;
 use App\Modules\Assessments\Domain\Attempt as AttemptRules;
 use App\Modules\Assessments\Infrastructure\Models\Assessment;
+use App\Modules\Assessments\Infrastructure\Models\AssessmentFinalization;
 use App\Modules\Assessments\Infrastructure\Models\Attempt;
 use App\Modules\Assessments\Infrastructure\Models\Choice;
 use App\Modules\Assessments\Infrastructure\Models\Question;
@@ -138,6 +139,10 @@ final class EloquentAssessmentRepository implements AssessmentRepository
             }
 
             $this->assertActiveEnrollment($studentId, $assessment->course_id, $userId);
+
+            if ($this->hasEarlyFinalizationRecord($assessment->id, $studentId, $userId)) {
+                throw new DomainException('La evaluación ya fue finalizada.', 'assessment');
+            }
 
             $activeAttempt = $assessment->attempts()
                 ->when(
@@ -312,6 +317,132 @@ final class EloquentAssessmentRepository implements AssessmentRepository
             ->values();
 
         return $attempts->map(fn (Attempt $attempt): array => $this->resultData($attempt))->all();
+    }
+
+    public function finalizeForParticipant(int $assessmentId, ?int $studentId, ?int $userId = null): void
+    {
+        DB::transaction(function () use ($assessmentId, $studentId, $userId): void {
+            $assessment = Assessment::query()->lockForUpdate()->findOrFail($assessmentId);
+            $course = Course::query()->withTrashed()->findOrFail($assessment->course_id);
+
+            if (! $assessment->is_published || $course->trashed() || $course->status !== 'published') {
+                throw new DomainException('La evaluación no está disponible.', 'assessment');
+            }
+
+            $this->assertActiveEnrollment($studentId, $assessment->course_id, $userId);
+
+            if ($this->hasEarlyFinalizationRecord($assessment->id, $studentId, $userId)) {
+                return;
+            }
+
+            $hasInProgress = $this->participantAttemptsQuery($assessment->id, $studentId, $userId)
+                ->where('status', 'in_progress')
+                ->exists();
+
+            if ($hasInProgress) {
+                throw new DomainException('Debes enviar tu intento en curso antes de finalizar la evaluación.', 'assessment');
+            }
+
+            $submittedCount = $this->participantAttemptsQuery($assessment->id, $studentId, $userId)
+                ->where('status', 'submitted')
+                ->count();
+
+            if ($submittedCount < 1) {
+                throw new DomainException('Debes completar y enviar al menos un intento antes de finalizar la evaluación.', 'assessment');
+            }
+
+            if ($submittedCount >= $assessment->max_attempts) {
+                return;
+            }
+
+            $attributes = $studentId !== null
+                ? ['assessment_id' => $assessment->id, 'student_id' => $studentId]
+                : ['assessment_id' => $assessment->id, 'user_id' => $userId];
+
+            AssessmentFinalization::query()->firstOrCreate(
+                $attributes,
+                ['finalized_at' => now()],
+            );
+        });
+    }
+
+    public function isFinalizedForParticipant(int $assessmentId, ?int $studentId, ?int $userId = null): bool
+    {
+        if ($studentId === null && $userId === null) {
+            return false;
+        }
+
+        $maxAttempts = (int) Assessment::query()->whereKey($assessmentId)->value('max_attempts');
+        if ($maxAttempts <= 0) {
+            return false;
+        }
+
+        if ($this->hasEarlyFinalizationRecord($assessmentId, $studentId, $userId)) {
+            return true;
+        }
+
+        $submittedCount = $this->participantAttemptsQuery($assessmentId, $studentId, $userId)
+            ->where('status', 'submitted')
+            ->count();
+
+        return $submittedCount >= $maxAttempts;
+    }
+
+    public function participantAttemptSummary(int $assessmentId, ?int $studentId, ?int $userId = null): array
+    {
+        $maxAttempts = (int) Assessment::query()->whereKey($assessmentId)->value('max_attempts');
+
+        if ($studentId === null && $userId === null) {
+            return [
+                'attempts_used' => 0,
+                'max_attempts' => $maxAttempts,
+                'has_in_progress' => false,
+                'is_finalized' => false,
+            ];
+        }
+
+        $attemptsUsed = $this->participantAttemptsQuery($assessmentId, $studentId, $userId)
+            ->where('status', 'submitted')
+            ->count();
+        $hasInProgress = $this->participantAttemptsQuery($assessmentId, $studentId, $userId)
+            ->where('status', 'in_progress')
+            ->exists();
+        $isFinalized = $this->hasEarlyFinalizationRecord($assessmentId, $studentId, $userId)
+            || ($maxAttempts > 0 && $attemptsUsed >= $maxAttempts);
+
+        return [
+            'attempts_used' => $attemptsUsed,
+            'max_attempts' => $maxAttempts,
+            'has_in_progress' => $hasInProgress,
+            'is_finalized' => $isFinalized,
+        ];
+    }
+
+    private function participantAttemptsQuery(int $assessmentId, ?int $studentId, ?int $userId)
+    {
+        return Attempt::query()
+            ->where('assessment_id', $assessmentId)
+            ->when(
+                $studentId !== null,
+                fn ($query) => $query->where('student_id', $studentId),
+                fn ($query) => $query->where('user_id', $userId),
+            );
+    }
+
+    private function hasEarlyFinalizationRecord(int $assessmentId, ?int $studentId, ?int $userId): bool
+    {
+        if ($studentId === null && $userId === null) {
+            return false;
+        }
+
+        return AssessmentFinalization::query()
+            ->where('assessment_id', $assessmentId)
+            ->when(
+                $studentId !== null,
+                fn ($query) => $query->where('student_id', $studentId),
+                fn ($query) => $query->where('user_id', $userId),
+            )
+            ->exists();
     }
 
     /**

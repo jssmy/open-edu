@@ -399,28 +399,68 @@ final class EloquentProgressRepository implements ProgressRepository
 
     private function hasPassedAllPublishedAssessments(int $courseId, ?int $studentId, ?int $userId): bool
     {
-        $publishedAssessmentIds = DB::table('assessments')
+        $publishedAssessments = DB::table('assessments')
             ->where('course_id', $courseId)
             ->where('is_published', true)
-            ->pluck('id')
-            ->all();
+            ->get(['id', 'max_attempts']);
 
-        if ($publishedAssessmentIds === []) {
+        if ($publishedAssessments->isEmpty()) {
             return true;
         }
 
-        $passedCount = DB::table('attempts')
-            ->whereIn('assessment_id', $publishedAssessmentIds)
+        $assessmentIds = $publishedAssessments->pluck('id')->all();
+
+        $submittedAttempts = DB::table('attempts')
+            ->whereIn('assessment_id', $assessmentIds)
             ->where('status', 'submitted')
-            ->where('passed', true)
             ->when(
                 $studentId !== null,
                 fn ($query) => $query->where('student_id', $studentId),
                 fn ($query) => $query->where('user_id', $userId),
             )
-            ->distinct()
-            ->count('assessment_id');
+            ->orderByDesc('attempt_number')
+            ->orderByDesc('id')
+            ->get(['assessment_id', 'passed']);
 
-        return $passedCount >= count($publishedAssessmentIds);
+        $submittedCounts = [];
+        $latestPassedByAssessment = [];
+
+        foreach ($submittedAttempts as $attempt) {
+            $assessmentId = (int) $attempt->assessment_id;
+            $submittedCounts[$assessmentId] = ($submittedCounts[$assessmentId] ?? 0) + 1;
+
+            if (! array_key_exists($assessmentId, $latestPassedByAssessment)) {
+                $latestPassedByAssessment[$assessmentId] = (bool) $attempt->passed;
+            }
+        }
+
+        $finalizedAssessmentIds = DB::table('assessment_finalizations')
+            ->whereIn('assessment_id', $assessmentIds)
+            ->when(
+                $studentId !== null,
+                fn ($query) => $query->where('student_id', $studentId),
+                fn ($query) => $query->where('user_id', $userId),
+            )
+            ->pluck('assessment_id')
+            ->all();
+
+        $finalizedLookup = array_flip($finalizedAssessmentIds);
+
+        foreach ($publishedAssessments as $assessment) {
+            $latestPassed = $latestPassedByAssessment[$assessment->id] ?? false;
+            if (! $latestPassed) {
+                return false;
+            }
+
+            $submittedCount = $submittedCounts[$assessment->id] ?? 0;
+            $isFinalized = isset($finalizedLookup[$assessment->id])
+                || $submittedCount >= (int) $assessment->max_attempts;
+
+            if (! $isFinalized) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

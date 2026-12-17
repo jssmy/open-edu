@@ -40,4 +40,10 @@ class Assessment extends Model
     {
         return $this->hasMany(Attempt::class);
     }
+
+    /** @return HasMany<AssessmentFinalization, $this> */
+    public function finalizations(): HasMany
+    {
+        return $this->hasMany(AssessmentFinalization::class);
+    }
 }

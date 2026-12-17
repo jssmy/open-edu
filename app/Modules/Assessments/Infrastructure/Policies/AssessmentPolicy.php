@@ -37,16 +37,36 @@ final class AssessmentPolicy
         $student = Student::query()->where('user_id', $user->id)->first();
 
         if ($student !== null) {
+            if ($assessment->finalizations()->where('student_id', $student->id)->exists()) {
+                return false;
+            }
+
             return $assessment->attempts()->where('student_id', $student->id)->where('status', 'in_progress')->exists()
                 || $assessment->attempts()->where('student_id', $student->id)->count() < $assessment->max_attempts;
         }
 
         if ($user->hasRole('docente')) {
+            if ($assessment->finalizations()->where('user_id', $user->id)->exists()) {
+                return false;
+            }
+
             return $assessment->attempts()->where('user_id', $user->id)->where('status', 'in_progress')->exists()
                 || $assessment->attempts()->where('user_id', $user->id)->count() < $assessment->max_attempts;
         }
 
         return false;
+    }
+
+    public function finalize(User $user, Assessment $assessment): bool
+    {
+        if (! $this->hasActiveEnrollment($user, $assessment)
+            || ! $assessment->is_published
+            || $assessment->course->trashed()
+            || $assessment->course->status !== 'published') {
+            return false;
+        }
+
+        return Student::query()->where('user_id', $user->id)->exists() || $user->hasRole('docente');
     }
 
     public function submit(User $user, Assessment $assessment): bool

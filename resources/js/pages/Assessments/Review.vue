@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import Alert from '@/design-system/Alert.vue';
 import Badge from '@/design-system/Badge.vue';
@@ -8,6 +8,7 @@ import Button from '@/design-system/Button.vue';
 import Card from '@/design-system/Card.vue';
 import EmptyState from '@/design-system/EmptyState.vue';
 import RichTextContent from '@/components/editor/RichTextContent.vue';
+import { notifyError, requestAlertDialog } from '@/composables/useAlertDialog';
 import type { RichTextDocument } from '@/types/richText';
 
 interface ChoiceItem {
@@ -57,16 +58,62 @@ const props = withDefaults(
         questions: QuestionItem[];
         isStudent: boolean;
         canContinue: boolean;
+        isFinalized?: boolean;
+        canFinalize?: boolean;
+        attemptsUsed?: number;
+        maxAttempts?: number;
         backCourseUrl?: string | null;
         backListUrl?: string;
         backListLabel?: string;
     }>(),
     {
+        isFinalized: false,
+        canFinalize: false,
+        attemptsUsed: 0,
+        maxAttempts: 1,
         backCourseUrl: null,
         backListUrl: '/courses',
         backListLabel: 'Volver a mis cursos',
     },
 );
+
+const finalizing = ref(false);
+
+async function finalizeExam(): Promise<void> {
+    if (finalizing.value) {
+        return;
+    }
+
+    const confirmed = await requestAlertDialog({
+        variant: 'warning',
+        title: '¿Finalizar examen definitivamente?',
+        message: `Has utilizado ${props.attemptsUsed} de ${props.maxAttempts} intentos. Si finalizas ahora, tu calificación actual quedará registrada como definitiva y no podrás realizar los intentos restantes.`,
+        confirmLabel: 'Sí, finalizar examen',
+        cancelLabel: 'Seguir con intentos disponibles',
+    });
+
+    if (!confirmed) {
+        return;
+    }
+
+    finalizing.value = true;
+    router.post(
+        `/assessments/${props.assessment.id}/finalize`,
+        {},
+        {
+            preserveScroll: true,
+            onError: (errors) => {
+                void notifyError(
+                    errors.assessment ?? 'No se pudo finalizar el examen.',
+                    'No se pudo finalizar',
+                );
+            },
+            onFinish: () => {
+                finalizing.value = false;
+            },
+        },
+    );
+}
 
 const isCompleted = computed(() => props.attempt?.status === 'completed' || props.attempt?.status === 'submitted');
 const isInProgress = computed(() => props.attempt?.status === 'in_progress');
@@ -133,9 +180,33 @@ function formatDate(iso: string | null | undefined): string {
                             }}
                         </Badge>
                         <Badge variant="neutral">Intento {{ attempt.attempt_number }}</Badge>
+                        <Badge v-if="isFinalized" variant="success">Finalizado</Badge>
                     </div>
                 </div>
             </header>
+
+            <!-- Banner para participante con intentos pendientes que puede finalizar -->
+            <Alert
+                v-if="isStudent && canFinalize"
+                variant="info"
+                title="Intentos disponibles"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <p class="text-sm">
+                        Has utilizado {{ attemptsUsed }} de {{ maxAttempts }} intentos. Si estás conforme con tu resultado, puedes finalizar el examen sin rendir los intentos restantes.
+                    </p>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        :loading="finalizing"
+                        data-testid="finalize-exam-button"
+                        @click="finalizeExam"
+                    >
+                        Finalizar examen
+                    </Button>
+                </div>
+            </Alert>
 
             <!-- Banner para estudiante con evaluación en curso -->
             <Alert

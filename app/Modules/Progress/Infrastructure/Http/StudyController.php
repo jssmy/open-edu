@@ -69,15 +69,38 @@ final class StudyController extends Controller
 
         $courseData['is_finished'] = $isFinished;
         $courseData['ends_on'] = $endsOn;
+        $participantUserId = $student === null ? $user->id : null;
         $courseData['assessments'] = $course->assessments()
             ->where('is_published', true)
             ->orderBy('title')
-            ->get(['id', 'title', 'total_score'])
-            ->map(fn ($assessment): array => [
-                'id' => $assessment->id,
-                'title' => $assessment->title,
-                'total_score' => $assessment->total_score,
-            ])->all();
+            ->get(['id', 'title', 'total_score', 'max_attempts'])
+            ->map(function ($assessment) use ($student, $participantUserId): array {
+                $submittedCount = $assessment->attempts()
+                    ->where('status', 'submitted')
+                    ->when(
+                        $student !== null,
+                        fn ($query) => $query->where('student_id', $student->id),
+                        fn ($query) => $query->where('user_id', $participantUserId),
+                    )
+                    ->count();
+                $hasEarlyFinalization = $assessment->finalizations()
+                    ->when(
+                        $student !== null,
+                        fn ($query) => $query->where('student_id', $student->id),
+                        fn ($query) => $query->where('user_id', $participantUserId),
+                    )
+                    ->exists();
+                $isFinalized = $hasEarlyFinalization || $submittedCount >= $assessment->max_attempts;
+
+                return [
+                    'id' => $assessment->id,
+                    'title' => $assessment->title,
+                    'total_score' => $assessment->total_score,
+                    'is_finalized' => $isFinalized,
+                    'attempts_used' => $submittedCount,
+                    'max_attempts' => $assessment->max_attempts,
+                ];
+            })->all();
         $courseData['intro_video_embed_url'] = $course->introVideoEmbedUrl();
 
         $backUrl = $student === null && $user->hasRole('docente')

@@ -187,6 +187,8 @@ Route::middleware('auth')->group(function () {
         ->name('assessments.take');
     Route::post('/assessments/{assessment}/attempts', [AssessmentController::class, 'submit'])
         ->name('assessments.attempts.store');
+    Route::post('/assessments/{assessment}/finalize', [AssessmentController::class, 'finalize'])
+        ->name('assessments.finalize');
     Route::get('/assessments/{assessment}/results', [AssessmentController::class, 'results'])
         ->name('assessments.results');
     Route::get('/assessments/{assessment}/review', [AssessmentController::class, 'review'])

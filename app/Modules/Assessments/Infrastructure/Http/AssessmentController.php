@@ -5,11 +5,13 @@ namespace App\Modules\Assessments\Infrastructure\Http;
 use App\Http\Controllers\Controller;
 use App\Modules\Assessments\Application\CreateAssessment;
 use App\Modules\Assessments\Application\DeleteAssessment;
+use App\Modules\Assessments\Application\FinalizeAssessment;
 use App\Modules\Assessments\Application\GetResults;
 use App\Modules\Assessments\Application\PublishAssessment;
 use App\Modules\Assessments\Application\StartAttempt;
 use App\Modules\Assessments\Application\SubmitAttempt;
 use App\Modules\Assessments\Application\UpdateAssessment;
+use App\Modules\Assessments\Domain\AssessmentRepository;
 use App\Modules\Assessments\Infrastructure\Http\Requests\SaveAssessmentRequest;
 use App\Modules\Assessments\Infrastructure\Http\Requests\SubmitAttemptRequest;
 use App\Modules\Assessments\Infrastructure\Models\Assessment;
@@ -155,10 +157,27 @@ class AssessmentController extends Controller
         return to_route('assessments.results', $assessment)->with('success', 'Evaluación enviada.');
     }
 
-    public function results(Request $request, Assessment $assessment, GetResults $getResults): Response
-    {
+    public function finalize(
+        Request $request,
+        Assessment $assessment,
+        FinalizeAssessment $finalize,
+    ): RedirectResponse {
+        Gate::authorize('finalize', $assessment);
+        $user = $request->user();
+        $student = Student::query()->where('user_id', $user->id)->first();
+        $finalize($assessment->id, $student?->id, $user->id);
+
+        return back()->with('success', 'Examen finalizado correctamente.');
+    }
+
+    public function results(
+        Request $request,
+        Assessment $assessment,
+        GetResults $getResults,
+        AssessmentRepository $assessments,
+    ): Response {
         Gate::authorize('viewResults', $assessment);
-        $assessment->load(['questions', 'course:id,name']);
+        $assessment->load(['questions', 'course:id,name,status,deleted_at']);
         $user = $request->user();
         $isStudent = $user->hasRole('estudiante');
         $student = $isStudent
@@ -178,20 +197,24 @@ class AssessmentController extends Controller
 
         $hasInProgressAttempt = false;
         $canTake = false;
+        $summary = [
+            'attempts_used' => 0,
+            'max_attempts' => $assessment->max_attempts,
+            'has_in_progress' => false,
+            'is_finalized' => false,
+        ];
 
-        if ($student !== null) {
-            $hasInProgressAttempt = $assessment->attempts()
-                ->where('student_id', $student->id)
-                ->where('status', 'in_progress')
-                ->exists();
-            $canTake = Gate::forUser($user)->allows('take', $assessment);
-        } elseif ($participantUserId !== null) {
-            $hasInProgressAttempt = $assessment->attempts()
-                ->where('user_id', $participantUserId)
-                ->where('status', 'in_progress')
-                ->exists();
+        if ($student !== null || $participantUserId !== null) {
+            $summary = $assessments->participantAttemptSummary($assessment->id, $studentId, $participantUserId);
+            $hasInProgressAttempt = $summary['has_in_progress'];
             $canTake = Gate::forUser($user)->allows('take', $assessment);
         }
+
+        $canFinalize = ($student !== null || $participantUserId !== null)
+            && $summary['attempts_used'] >= 1
+            && ! $summary['is_finalized']
+            && ! $hasInProgressAttempt
+            && Gate::forUser($user)->allows('finalize', $assessment);
 
         $canManage = Gate::forUser($user)->allows('manageAssessment', $assessment->course);
 
@@ -215,6 +238,10 @@ class AssessmentController extends Controller
             'backListLabel' => $isStudent ? 'Volver a mis clases' : 'Volver a mis cursos',
             'hasInProgressAttempt' => $hasInProgressAttempt,
             'canTake' => $canTake,
+            'isFinalized' => $summary['is_finalized'],
+            'canFinalize' => $canFinalize,
+            'attemptsUsed' => $summary['attempts_used'],
+            'maxAttempts' => $summary['max_attempts'],
             ...$data,
         ]);
     }
@@ -254,13 +281,13 @@ class AssessmentController extends Controller
         ]);
     }
 
-    public function review(Request $request, Assessment $assessment): Response
+    public function review(Request $request, Assessment $assessment, AssessmentRepository $assessments): Response
     {
         Gate::authorize('viewResults', $assessment);
 
         $assessment->load([
             'questions.choices',
-            'course:id,name',
+            'course:id,name,status,deleted_at',
         ]);
 
         $user = $request->user();
@@ -326,6 +353,21 @@ class AssessmentController extends Controller
         })->all();
 
         $isLearner = $isStudent || $isEnrolledTeacher;
+        $participantStudentId = $student?->id;
+        $participantUserId = $isEnrolledTeacher ? $user->id : null;
+        $summary = ($participantStudentId !== null || $participantUserId !== null)
+            ? $assessments->participantAttemptSummary($assessment->id, $participantStudentId, $participantUserId)
+            : [
+                'attempts_used' => 0,
+                'max_attempts' => $assessment->max_attempts,
+                'has_in_progress' => false,
+                'is_finalized' => false,
+            ];
+        $canFinalize = $isLearner
+            && $summary['attempts_used'] >= 1
+            && ! $summary['is_finalized']
+            && ! $summary['has_in_progress']
+            && Gate::forUser($user)->allows('finalize', $assessment);
 
         return Inertia::render('Assessments/Review', [
             'assessment' => [
@@ -358,6 +400,10 @@ class AssessmentController extends Controller
             'questions' => $questionsData,
             'isStudent' => $isLearner,
             'canContinue' => $isLearner && $latestAttempt?->status === 'in_progress',
+            'isFinalized' => $summary['is_finalized'],
+            'canFinalize' => $canFinalize,
+            'attemptsUsed' => $summary['attempts_used'],
+            'maxAttempts' => $summary['max_attempts'],
             'backCourseUrl' => "/my/courses/{$assessment->course_id}",
             'backListUrl' => $isStudent ? '/my/classes' : '/courses',
             'backListLabel' => $isStudent ? 'Volver a mis clases' : 'Volver a mis cursos',

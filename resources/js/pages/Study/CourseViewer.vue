@@ -56,7 +56,14 @@ interface Course {
         total_lessons: number;
         percentage: number;
     };
-    assessments: { id: number; title: string; total_score: number }[];
+    assessments: {
+        id: number;
+        title: string;
+        total_score: number;
+        is_finalized?: boolean;
+        attempts_used?: number;
+        max_attempts?: number;
+    }[];
 }
 
 interface FlattenedLesson extends Lesson {
@@ -764,12 +771,15 @@ function isStoredContent(content: Lesson['content']): boolean {
                                 class="flex flex-col gap-2.5 rounded-control p-3 bg-surface-muted/60 border border-border/60 text-xs"
                             >
                                 <div class="flex flex-col gap-0.5">
-                                    <span class="font-medium text-text text-sm leading-snug">{{ assessment.title }}</span>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="font-medium text-text text-sm leading-snug">{{ assessment.title }}</span>
+                                        <Badge v-if="assessment.is_finalized" variant="success">Finalizado</Badge>
+                                    </div>
                                     <span class="text-[11px] text-text-muted">{{ assessment.total_score }} puntos</span>
                                 </div>
                                 <div class="flex flex-col gap-1.5 w-full">
                                     <Link
-                                        v-if="!isFinishedCourse"
+                                        v-if="!isFinishedCourse && !assessment.is_finalized"
                                         :href="`/assessments/${assessment.id}/take`"
                                         class="w-full inline-flex items-center justify-center rounded bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover transition text-center shadow-xs"
                                     >
