@@ -257,6 +257,32 @@ function formatDate(iso: string | null | undefined): string {
                 </Link>
             </EmptyState>
 
+            <!-- Bloqueo de revisión cuando el examen aún no ha sido finalizado -->
+            <EmptyState
+                v-else-if="isStudent && !isFinalized"
+                title="Respuestas ocultas hasta finalizar el examen"
+                description="Para proteger la integridad de la evaluación, podrás ver las respuestas que marcaste y su corrección una vez que finalices el examen definitivamente."
+            >
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <Button
+                        v-if="canFinalize"
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        :loading="finalizing"
+                        @click="finalizeExam"
+                    >
+                        Finalizar examen
+                    </Button>
+                    <Link
+                        :href="`/assessments/${assessment.id}/take`"
+                        class="inline-flex min-h-9 items-center justify-center rounded-control bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90 transition shadow-sm"
+                    >
+                        Rendir nuevo intento →
+                    </Link>
+                </div>
+            </EmptyState>
+
             <template v-else>
                 <!-- Resumen de Entrega e Instrucciones -->
                 <Card v-if="assessment.instructions" class="flex flex-col gap-2">

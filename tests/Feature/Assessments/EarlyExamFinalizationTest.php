@@ -96,7 +96,8 @@ it('allows a student to finalize an exam voluntarily on attempt 1 and blocks fur
             ->where('isFinalized', false)
             ->where('canFinalize', true)
             ->where('attemptsUsed', 1)
-            ->where('maxAttempts', 3));
+            ->where('maxAttempts', 3)
+            ->where('questions', []));
 
     $this->actingAs($user)
         ->from("/assessments/{$assessment->id}/results")
@@ -126,6 +127,51 @@ it('allows a student to finalize an exam voluntarily on attempt 1 and blocks fur
     $this->actingAs($user)->post("/assessments/{$assessment->id}/attempts", [
         'answers' => [$question->id => $correctChoice->id],
     ])->assertForbidden();
+
+    $this->actingAs($user)->get("/assessments/{$assessment->id}/review")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Assessments/Review')
+            ->where('isFinalized', true)
+            ->has('questions', 1)
+            ->where('questions.0.student_answer.choice_id', $correctChoice->id)
+            ->where('questions.0.student_answer.is_correct', true));
+});
+
+it('keeps marked answers hidden on take and review before finalization while preserving teacher review access', function () {
+    [$user, $student, $course, $assessment, $question, $correctChoice] = createEnrolledStudentWithAssessment(2);
+    $teacher = userWithRole(Role::Docente, ['must_change_password' => false]);
+    $course->teachers()->attach($teacher->id);
+
+    // Attempt 1 submitted, exam not finalized yet
+    $this->actingAs($user)->get("/assessments/{$assessment->id}/take")->assertOk();
+    $this->actingAs($user)->post("/assessments/{$assessment->id}/attempts", [
+        'answers' => [$question->id => $correctChoice->id],
+    ])->assertRedirect("/assessments/{$assessment->id}/results");
+
+    // Student cannot see marked answers in review before finalizing
+    $this->actingAs($user)->get("/assessments/{$assessment->id}/review")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Assessments/Review')
+            ->where('isFinalized', false)
+            ->where('questions', []));
+
+    // Teacher reviewing the student still sees marked answers even before student finalizes
+    $this->actingAs($teacher)->get("/assessments/{$assessment->id}/review?student_id={$student->id}")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Assessments/Review')
+            ->where('isStudent', false)
+            ->has('questions', 1)
+            ->where('questions.0.student_answer.choice_id', $correctChoice->id)
+            ->where('questions.0.student_answer.is_correct', true));
+
+    // Starting / reloading attempt 2 in take starts clean with no previous answers
+    $this->actingAs($user)->get("/assessments/{$assessment->id}/take")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Assessments/Take')
+            ->where('assessment.attempt_number', 2)
+            ->has('assessment.questions', 1)
+            ->missing('assessment.questions.0.student_answer')
+            ->missing('assessment.questions.0.choices.0.is_correct'));
 });
 
 it('rejects early finalization when no submitted attempt exists or when an attempt is in progress', function () {

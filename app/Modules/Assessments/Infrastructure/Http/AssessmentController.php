@@ -329,29 +329,6 @@ class AssessmentController extends Controller
             }
         }
 
-        $isCompleted = in_array($latestAttempt?->status, ['completed', 'submitted'], true);
-
-        $questionsData = $assessment->questions->map(function ($question) use ($studentAnswers, $isCompleted): array {
-            $selectedChoiceId = $studentAnswers[$question->id] ?? null;
-            $selectedChoice = $question->choices->firstWhere('id', $selectedChoiceId);
-            $isCorrect = $selectedChoice ? (bool) $selectedChoice->is_correct : false;
-
-            return [
-                'id' => $question->id,
-                'statement' => $question->statement,
-                'points' => $question->points,
-                'choices' => $question->choices->map(fn ($choice): array => [
-                    'id' => $choice->id,
-                    'text' => $choice->text,
-                    'is_correct' => $isCompleted ? (bool) $choice->is_correct : null,
-                ])->all(),
-                'student_answer' => $selectedChoiceId !== null ? [
-                    'choice_id' => $selectedChoiceId,
-                    'is_correct' => $isCompleted ? $isCorrect : null,
-                ] : null,
-            ];
-        })->all();
-
         $isLearner = $isStudent || $isEnrolledTeacher;
         $participantStudentId = $student?->id;
         $participantUserId = $isEnrolledTeacher ? $user->id : null;
@@ -363,6 +340,33 @@ class AssessmentController extends Controller
                 'has_in_progress' => false,
                 'is_finalized' => false,
             ];
+
+        $isCompleted = in_array($latestAttempt?->status, ['completed', 'submitted'], true);
+        $canViewQuestions = ! $isLearner || $summary['is_finalized'];
+
+        $questionsData = $canViewQuestions
+            ? $assessment->questions->map(function ($question) use ($studentAnswers, $isCompleted): array {
+                $selectedChoiceId = $studentAnswers[$question->id] ?? null;
+                $selectedChoice = $question->choices->firstWhere('id', $selectedChoiceId);
+                $isCorrect = $selectedChoice ? (bool) $selectedChoice->is_correct : false;
+
+                return [
+                    'id' => $question->id,
+                    'statement' => $question->statement,
+                    'points' => $question->points,
+                    'choices' => $question->choices->map(fn ($choice): array => [
+                        'id' => $choice->id,
+                        'text' => $choice->text,
+                        'is_correct' => $isCompleted ? (bool) $choice->is_correct : null,
+                    ])->all(),
+                    'student_answer' => $selectedChoiceId !== null ? [
+                        'choice_id' => $selectedChoiceId,
+                        'is_correct' => $isCompleted ? $isCorrect : null,
+                    ] : null,
+                ];
+            })->all()
+            : [];
+
         $canFinalize = $isLearner
             && $summary['attempts_used'] >= 1
             && ! $summary['is_finalized']

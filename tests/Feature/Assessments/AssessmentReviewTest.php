@@ -253,9 +253,8 @@ test('in_progress assessment review hides is_correct flags from choices and stud
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Assessments/Review')
-            ->where('questions.0.student_answer.choice_id', $correctChoice->id)
-            ->where('questions.0.student_answer.is_correct', null)
-            ->where('questions.0.choices.0.is_correct', null)
+            ->where('isFinalized', false)
+            ->where('questions', [])
             ->where('backCourseUrl', "/my/courses/{$course->id}")
             ->where('backListUrl', '/my/classes')
             ->where('backListLabel', 'Volver a mis clases')
