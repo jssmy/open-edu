@@ -73,8 +73,9 @@ final class StudyController extends Controller
         $courseData['assessments'] = $course->assessments()
             ->where('is_published', true)
             ->orderBy('title')
-            ->get(['id', 'title', 'total_score', 'max_attempts'])
-            ->map(function ($assessment) use ($student, $participantUserId): array {
+            ->get(['id', 'course_id', 'title', 'total_score', 'max_attempts', 'is_published'])
+            ->map(function ($assessment) use ($student, $participantUserId, $user, $course): array {
+                $assessment->setRelation('course', $course);
                 $submittedCount = $assessment->attempts()
                     ->where('status', 'submitted')
                     ->when(
@@ -97,6 +98,7 @@ final class StudyController extends Controller
                     'title' => $assessment->title,
                     'total_score' => $assessment->total_score,
                     'is_finalized' => $isFinalized,
+                    'can_take' => Gate::forUser($user)->allows('take', $assessment),
                     'attempts_used' => $submittedCount,
                     'max_attempts' => $assessment->max_attempts,
                 ];

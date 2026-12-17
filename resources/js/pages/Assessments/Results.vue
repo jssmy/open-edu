@@ -270,7 +270,7 @@ function goToPage(page: number): void {
                 title="Aún no hay resultados para esta evaluación"
                 description="Completa la evaluación para consultar tu puntaje."
             >
-                <Link :href="`/assessments/${assessment.id}/take`" class="font-medium text-primary underline">
+                <Link v-if="canTake" :href="`/assessments/${assessment.id}/take`" class="font-medium text-primary underline">
                     Rendir evaluación
                 </Link>
             </EmptyState>

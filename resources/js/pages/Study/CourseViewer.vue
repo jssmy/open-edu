@@ -61,6 +61,7 @@ interface Course {
         title: string;
         total_score: number;
         is_finalized?: boolean;
+        can_take?: boolean;
         attempts_used?: number;
         max_attempts?: number;
     }[];
@@ -779,7 +780,7 @@ function isStoredContent(content: Lesson['content']): boolean {
                                 </div>
                                 <div class="flex flex-col gap-1.5 w-full">
                                     <Link
-                                        v-if="!isFinishedCourse && !assessment.is_finalized"
+                                        v-if="!isFinishedCourse && !assessment.is_finalized && assessment.can_take !== false"
                                         :href="`/assessments/${assessment.id}/take`"
                                         class="w-full inline-flex items-center justify-center rounded bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover transition text-center shadow-xs"
                                     >

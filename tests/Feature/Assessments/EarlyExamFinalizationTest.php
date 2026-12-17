@@ -195,7 +195,8 @@ it('auto-finalizes single-attempt exams and gates course certificate eligibility
         ->assertInertia(fn (Assert $page) => $page->component('Study/CourseViewer')
             ->where('course.all_assessments_passed', false)
             ->where('course.can_claim_certificate', false)
-            ->where('course.assessments.0.is_finalized', false));
+            ->where('course.assessments.0.is_finalized', false)
+            ->where('course.assessments.0.can_take', true));
 
     // After early finalization: exam is finalized -> certificate is claimable
     $this->actingAs($user)->post("/assessments/{$assessment->id}/finalize");
@@ -205,7 +206,8 @@ it('auto-finalizes single-attempt exams and gates course certificate eligibility
         ->assertInertia(fn (Assert $page) => $page->component('Study/CourseViewer')
             ->where('course.all_assessments_passed', true)
             ->where('course.can_claim_certificate', true)
-            ->where('course.assessments.0.is_finalized', true));
+            ->where('course.assessments.0.is_finalized', true)
+            ->where('course.assessments.0.can_take', false));
 });
 
 it('auto-finalizes single-attempt exams without showing manual finalize button', function () {
@@ -230,7 +232,8 @@ it('auto-finalizes single-attempt exams without showing manual finalize button',
         ->assertInertia(fn (Assert $page) => $page->component('Study/CourseViewer')
             ->where('course.all_assessments_passed', true)
             ->where('course.can_claim_certificate', true)
-            ->where('course.assessments.0.is_finalized', true));
+            ->where('course.assessments.0.is_finalized', true)
+            ->where('course.assessments.0.can_take', false));
 });
 
 it('uses the latest submitted attempt to determine consolidated pass status for certificate eligibility', function () {
